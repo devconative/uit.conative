@@ -167,6 +167,34 @@ describe('parsePatchArticle 26.22', () => {
             '자헨'
         ]);
     });
+
+    // 목록(li) 밖 단락(<p>… ⇒ …</p>)에 적힌 변경 3줄(코르키 거대한 미사일, 로크 최대 중첩 피해량, 럼블 최대 피해량 주문력 계수)도 챔피언 줄에 들어간다.
+    // 원문을 읽은 방향: 코르키 상향, 로크 하향, 럼블 둘째 줄 상향(첫 줄은 값 개수가 달라 코드가 판정 못 해 Claude 몫).
+    it('목록 밖 ⇒ 단락을 문서 순서로 포함하고 판정이 손으로 읽은 결과와 같다', () => {
+        const { champions } = parsePatchArticle(fixture('patch-26-22.html'));
+        const byName = (name: string): string[] => champions.find((c) => c.name === name)?.changes ?? [];
+        expect(champions.flatMap((c) => c.changes)).toHaveLength(45);
+        expect(byName('코르키').map((line) => line.split(':')[0])).toEqual(['피해량', '거대한 미사일 피해량']);
+        expect(byName('로크').map((line) => line.split(':')[0])).toEqual(['중첩 추가 피해량', '최대 중첩 피해량', '지속시간']);
+        expect(byName('럼블').map((line) => line.split(':')[0])).toEqual(['초당 피해량', '최대 피해량 주문력 계수']);
+        const verdicts = Object.fromEntries(champions.map((c) => [c.name, championVerdict(c.changes.map((line) => lineDirection(line, rules)))]));
+        expect(verdicts).toEqual({
+            '아우렐리온 솔': null,
+            코르키: 'buff',
+            케일: 'buff',
+            로크: 'nerf',
+            마오카이: 'buff',
+            멜: null,
+            나피리: 'buff',
+            럼블: null,
+            쉔: 'buff',
+            스몰더: 'buff',
+            쓰레쉬: 'nerf',
+            빅토르: null,
+            야스오: 'nerf',
+            자헨: null
+        });
+    });
 });
 
 // 시즌 첫 패치(26.1). 제목은 목록 카드('26.1 패치 노트')와 달리 본문 페이지에서는 영어('Patch 26.1 Notes')다.

@@ -59,19 +59,27 @@ function sectionBlocks(body: HTMLElement, sectionId: string): HTMLElement[] {
     return blocks;
 }
 
+/** 변경 줄: `li` 전부, 그리고 목록 밖에 적힌 `⇒` 단락(`<p>응징: … ⇒ …</p>`). 인용문(설명) 안의 단락은 아니다. */
+function isChangeLine(node: HTMLElement): boolean {
+    return node.tagName === 'LI' || (node.tagName === 'P' && node.text.includes('⇒') && !node.closest('li, blockquote'));
+}
+
 function toChampion(block: HTMLElement): RawChampion {
     const title = block.querySelector('.change-title');
     if (!title) throw new Error('챔피언 블록에 .change-title이 없습니다(페이지 구조가 바뀌었을 수 있음)');
     return {
         name: clean(title.text),
         context: clean(block.querySelector('blockquote.context')?.text ?? ''),
-        changes: block.querySelectorAll('li').map((li) => clean(li.text))
+        changes: block
+            .querySelectorAll('li, p')
+            .filter(isChangeLine)
+            .map((line) => clean(line.text))
     };
 }
 
 /**
  * 아이템 절의 블록 하나에는 아이템이 여러 개 들어 있을 수 있다(26.22: 도란의 활·지배자의 피갑옷이 한 블록). `.change-title`마다 새 아이템을 시작하고,
- * 그 뒤의 첫 인용문을 설명으로, `li`와 `⇒`가 든 본문 단락(`<p>응징: … ⇒ …</p>`처럼 목록 밖에 적힌 변경)을 변경 줄로 모은다.
+ * 그 뒤의 첫 인용문을 설명으로, 변경 줄(`isChangeLine`, 챔피언과 같은 규칙)을 문서 순서로 모은다.
  */
 function toItems(block: HTMLElement): RawChampion[] {
     const items: RawChampion[] = [];
@@ -80,8 +88,7 @@ function toItems(block: HTMLElement): RawChampion[] {
         const item = items[items.length - 1];
         if (!item) continue;
         if (node.tagName === 'BLOCKQUOTE') item.context ||= clean(node.text);
-        else if (node.tagName === 'LI') item.changes.push(clean(node.text));
-        else if (node.tagName === 'P' && node.text.includes('⇒') && !node.closest('li, blockquote')) item.changes.push(clean(node.text));
+        else if (isChangeLine(node)) item.changes.push(clean(node.text));
     }
     return items;
 }
