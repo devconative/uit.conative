@@ -38,14 +38,12 @@ export function lineDirection(text: string, rules: LolRules): LineDirection | nu
 }
 
 /**
- * 코드가 판정한 줄(up·down)만 본다: 모두 up이면 buff, 모두 down이면 nerf.
- * 섞였거나(mixed 포함) 판정된 줄이 하나도 없으면 null. 판정 못 한 줄(null: 신규 효과·값 개수 변경 등)은 방향을 정하지 못하므로 무시하되,
- * 이 값은 어디까지나 1차 판정이고 Claude가 모든 챔피언을 다시 검사한다.
+ * 챔피언의 모든 줄이 같은 방향일 때만 규칙 판정을 낸다: 모두 up이면 buff, 모두 down이면 nerf.
+ * 줄이 없거나, 섞였거나(mixed 포함), 판정 못 한 줄(null)이 하나라도 있으면 null — 부분 힌트 없이 Claude가 판정한다.
  */
 export function championVerdict(lines: (LineDirection | null)[]): ChampionVerdict | null {
-    const decided = lines.filter((line) => line !== null);
-    if (decided.length === 0) return null;
-    if (decided.every((line) => line === 'up')) return 'buff';
-    if (decided.every((line) => line === 'down')) return 'nerf';
+    if (lines.length === 0) return null;
+    if (lines.every((line) => line === 'up')) return 'buff';
+    if (lines.every((line) => line === 'down')) return 'nerf';
     return null;
 }

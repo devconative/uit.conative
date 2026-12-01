@@ -62,7 +62,7 @@ describe('parsePatchArticle 26.23', () => {
     it('방향 규칙 결과가 사람이 읽은 방향과 맞는다(정확도 기준)', () => {
         const verdicts = Object.fromEntries(article.champions.map((c) => [c.name, championVerdict(c.changes.map((line) => lineDirection(line, rules)))]));
         expect(verdicts).toEqual({
-            애니: 'buff',
+            애니: null,
             아지르: 'buff',
             바드: 'buff',
             이즈리얼: 'buff',
@@ -72,7 +72,7 @@ describe('parsePatchArticle 26.23', () => {
             르블랑: 'nerf',
             '마스터 이': 'nerf',
             멜: 'buff',
-            신드라: 'nerf',
+            신드라: null,
             벨코즈: 'buff',
             바이: 'buff'
         });

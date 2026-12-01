@@ -56,17 +56,16 @@ describe('championVerdict', () => {
         expect(championVerdict(['down'])).toBe('nerf');
     });
 
-    it('섞이거나(mixed 포함) 판정된 줄이 없으면 null', () => {
+    it('섞이거나(mixed 포함) 줄이 없으면 null', () => {
         expect(championVerdict(['up', 'down'])).toBeNull();
         expect(championVerdict(['up', 'mixed'])).toBeNull();
         expect(championVerdict([])).toBeNull();
         expect(championVerdict([null])).toBeNull();
     });
 
-    it('판정 못 한 줄(null)은 무시', () => {
-        expect(championVerdict(['up', null])).toBe('buff');
-        expect(championVerdict([null, 'down'])).toBe('nerf');
-        expect(championVerdict(['up', null, 'down'])).toBeNull();
+    it('판정 못 한 줄(null)이 하나라도 있으면 null', () => {
+        expect(championVerdict(['up', null])).toBeNull();
+        expect(championVerdict([null, 'down'])).toBeNull();
     });
 });
 
