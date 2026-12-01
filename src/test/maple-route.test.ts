@@ -35,8 +35,22 @@ describe('GET /api/maple/sunday', () => {
     it('maple-sunday.json이 있으면 그대로 돌려준다', async () => {
         const env = testEnv();
         writeData('maple-sunday', SUNDAY, env.paths.data);
-        const res = await request(createApp(env)).get('/api/maple/sunday');
+        const res = await request(createApp(env, () => new Date('2026-12-01T00:00:00Z'))).get('/api/maple/sunday');
         expect(res.status).toBe(200);
+        expect(res.body).toEqual(SUNDAY);
+    });
+
+    it('이벤트가 끝났으면(endsAt < 지금) updatedAt은 두고 event를 null로 돌려준다', async () => {
+        const env = testEnv();
+        writeData('maple-sunday', SUNDAY, env.paths.data);
+        const res = await request(createApp(env, () => new Date('2026-12-07T00:00:00+09:00'))).get('/api/maple/sunday');
+        expect(res.body).toEqual({ updatedAt: SUNDAY.updatedAt, event: null });
+    });
+
+    it('아직 안 끝났으면 저장된 그대로', async () => {
+        const env = testEnv();
+        writeData('maple-sunday', SUNDAY, env.paths.data);
+        const res = await request(createApp(env, () => new Date('2026-12-06T12:00:00+09:00'))).get('/api/maple/sunday');
         expect(res.body).toEqual(SUNDAY);
     });
 

@@ -2,7 +2,7 @@ import type { LolConfig } from '../../interfaces';
 import { readJson, validate, type Shape } from '../env';
 
 const LOL_FILE = 'config/lol.json';
-const LOL_SHAPE: Shape = { lowerIsBetter: 'string[]', patchListUrl: 'string', patchUrlPattern: 'string', ddragonBaseUrl: 'string' };
+const LOL_SHAPE: Shape = { lowerIsBetter: 'string[]', ambiguousWords: 'string[]', patchListUrl: 'string', patchUrlPattern: 'string', ddragonBaseUrl: 'string' };
 
 export function loadLolConfig(file: string = LOL_FILE): LolConfig {
     const config = readJson(file);

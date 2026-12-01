@@ -78,13 +78,14 @@ describe('parsePatchArticle 26.23', () => {
         });
     });
 
-    it('코드가 판정 못 하는 줄은 25줄 중 3줄(애니 계수 신설, 크산테 값 개수 변경, 신드라 값 개수 변경)', () => {
+    it('코드가 판정 못 하는 줄은 25줄 중 4줄(애니 계수 신설, 크산테 값 개수 변경, 크산테 증가 라벨, 신드라 값 개수 변경)', () => {
         const undecided = article.champions.flatMap((c) =>
             c.changes.filter((line) => lineDirection(line, rules) === null).map((line) => [c.name, line.split(':')[0]])
         );
         expect(undecided).toEqual([
             ['애니', '티버 체력'],
             ['크산테', '마나 소모량'],
+            ['크산테', '총공세 상태 충전 시간 비례 피해량 증가'],
             ['신드라', '재사용 대기시간']
         ]);
     });

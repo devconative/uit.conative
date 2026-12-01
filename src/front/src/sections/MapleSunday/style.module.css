@@ -8,3 +8,8 @@
     padding-left: 18px;
     overflow-wrap: anywhere;
 }
+
+.noBenefits {
+    margin: 0 0 10px;
+    color: var(--color-text-muted);
+}

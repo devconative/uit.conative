@@ -149,7 +149,17 @@ describe('maple-sunday 작업', () => {
         expect(claudeCalls[0]).toContain('썬데이 메이플');
     });
 
-    it.each([{ benefits: [] }, { benefits: [''] }, { benefits: 'x' }, {}])('Claude도 비거나 잘못되면 던지고 쓰지 않는다 (%j)', async (claude) => {
+    it('이미지뿐인 공지는 Claude가 []로 답해도 이벤트를 혜택 []로 저장하고, 같은 공지는 Claude를 다시 부르지 않는다', async () => {
+        const image = fixture<NoticeEventDetail>('detail-image-only.json');
+        await runMapleSunday(deps({ detail: image, claude: { benefits: [] } }));
+        expect(stored().event).toMatchObject({ url: 'https://maplestory.nexon.com/News/Event/1421', benefits: [] });
+        expect(claudeCalls).toHaveLength(1);
+        await runMapleSunday(deps({ detail: image, claude: { benefits: ['다른 것'] } }));
+        expect(stored().event?.benefits).toEqual([]);
+        expect(claudeCalls).toHaveLength(1);
+    });
+
+    it.each([{ benefits: [''] }, { benefits: 'x' }, {}])('Claude 응답이 잘못되면 던지고 쓰지 않는다 (%j)', async (claude) => {
         writeFileSync(file(), PREVIOUS);
         await expect(runMapleSunday(deps({ detail: fixture('detail-image-only.json'), claude }))).rejects.toThrow();
         expect(readFileSync(file(), 'utf8')).toBe(PREVIOUS);

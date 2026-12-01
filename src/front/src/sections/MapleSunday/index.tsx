@@ -31,11 +31,15 @@ export function MapleSunday() {
     return (
         <Card title={TITLE} meta={formatPeriod(event.startsAt, event.endsAt)}>
             <p className={styles.eventTitle}>{event.title}</p>
-            <ul className={styles.benefits}>
-                {event.benefits.map((benefit, i) => (
-                    <li key={i}>{benefit}</li>
-                ))}
-            </ul>
+            {event.benefits.length === 0 ? (
+                <p className={styles.noBenefits}>혜택은 공지 원문에서 확인해 주세요</p>
+            ) : (
+                <ul className={styles.benefits}>
+                    {event.benefits.map((benefit, i) => (
+                        <li key={i}>{benefit}</li>
+                    ))}
+                </ul>
+            )}
             <a href={event.url} target="_blank" rel="noreferrer">
                 공지 원문 보기
             </a>

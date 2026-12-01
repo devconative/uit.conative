@@ -50,6 +50,8 @@ export interface ClaudeConfig {
 /** `config/lol.json`. 라벨(첫 `:` 앞)에 이 문구가 들어 있으면 값이 줄어드는 것이 상향이다. */
 export interface LolRules {
     lowerIsBetter: string[];
+    /** 라벨·값에 이 말이 들어 있으면(`50% 감소 ⇒ 45% 감소` 등) 숫자 비교로 방향을 정할 수 없어 null */
+    ambiguousWords: string[];
 }
 
 export type LineDirection = 'up' | 'down' | 'mixed';

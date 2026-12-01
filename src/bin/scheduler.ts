@@ -36,7 +36,7 @@ async function runJob(name: string): Promise<void> {
 const [command, target] = process.argv.slice(2);
 if (command === 'run') {
     if (!target) {
-        console.error('사용법: tsx bin/scheduler.ts run <작업>');
+        console.error('사용법: scheduler run <작업>  (로컬 개발: npx tsx bin/scheduler.ts run <작업>, 컨테이너: node dist/bin/scheduler.js run <작업>)');
         process.exit(1);
     }
     runJob(target).catch((error: unknown) => {

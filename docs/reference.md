@@ -4,23 +4,29 @@
 
 ```
 src/
-  app.ts            createApp(env?) — Express 앱(GET /api/status)
-  bin/www.ts        웹 서버 진입점
-  config/           runtime*.json, *.example.json, README.md(키 설명)
-  interfaces/       Env, DataName, StatusData 등 공통 타입
-  modules/          env(설정 로더), store(읽기·쓰기), logger, access-log, error-handler
-  routes/           status
-  test/             vitest
+  app.ts            createApp(env?, now?) — Express 앱(/api 라우터 → 정적 → SPA 폴백)
+  bin/              www.ts(웹 서버), scheduler.ts(스케줄러·`run <작업>`)
+  config/           runtime*.json, schedule/claude/lol/maple.json, *.example.json, prompts/, README.md(키 설명)
+  front/            React + Vite 웹(빌드 결과는 public/)
+  interfaces/       Env, 데이터·설정 타입(백엔드·프론트 공유)
+  modules/
+    env.ts, store.ts, logger.ts, access-log.ts, error-handler.ts
+    lol/            parse, direction, rules, ddragon (순수 파서·방향 규칙)
+    maple/          sunday (공지 선택·혜택 추출)
+    collector/      jobs/(lol-patch, maple-sunday, 등록표 index), services/(http, status, claude)
+    scheduler/      index(주기 실행), lock, config
+  routes/           lol, maple, status
+  test/             vitest(fixtures/ 포함)
+  dist/             `npm run build` 결과(git 제외)
+  public/           `npm run build:front` 결과(git 제외)
 ```
-
-Task 2에서 추가: `bin/scheduler.ts`, `modules/scheduler/{index,lock,config}.ts`, `modules/collector/{jobs/index,services/http,services/status,services/claude}.ts`, `config/{schedule,claude}.json`. (이후 Task에서 `front/` 등이 추가됩니다.)
 
 ## 명령(`src/`에서)
 
 | 명령                | 뜻                                                                                                                                      |
 | ------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| `npm run dev`       | tsx watch로 웹 서버                                                                                                                     |
-| `npm start`         | 웹 서버                                                                                                                                 |
+| `npm run dev`       | (개발) tsx watch로 웹 서버                                                                                                              |
+| `npm start`         | (운영과 같은) `node dist/bin/www.js` — 먼저 `npm run build`                                                                             |
 | `npm run lint`      | ESLint(flat config) + Prettier 검사                                                                                                     |
 | `npm run format`    | Prettier 적용                                                                                                                           |
 | `npm test`          | vitest                                                                                                                                  |
@@ -35,11 +41,11 @@ Task 2에서 추가: `bin/scheduler.ts`, `modules/scheduler/{index,lock,config}.
 
 ## 스케줄러·잠금·상태·Claude 호출
 
-- **실행**: `npx tsx bin/scheduler.ts`(상시: 시작 때 작업마다 1회, 이후 `intervalMin`마다), `npx tsx bin/scheduler.ts run <작업>`(1회 실행 뒤 종료, 실패면 종료 코드 1). 같은 작업이 아직 도는 중이면 그 틱은 건너뛰고, 실패해도 다음 틱은 계속 돕니다.
+- **실행**: 상시(시작 때 작업마다 1회, 이후 `intervalMin`마다)와 `run <작업>`(1회 실행 뒤 종료, 실패면 종료 코드 1). 로컬 개발(저장소의 `src/`)은 `npx tsx bin/scheduler.ts [run <작업>]`, **컨테이너 안은 `node dist/bin/scheduler.js [run <작업>]`만 됩니다**(운영 의존성에 tsx 없음). 같은 작업이 아직 도는 중이면 그 틱은 건너뛰고, 실패해도 다음 틱은 계속 돕니다.
 - **작업 등록표** `JOB_MODULES`(`modules/collector/jobs/index.ts`): `schedule.json`의 `module` 이름 → 함수. `lol-patch`·`maple-sunday` 둘이 등록돼 있습니다. 등록 안 된 module이 `schedule.json`에 있으면 스케줄러가 시작하지 않습니다.
 - **잠금** `withLock(fn, { dir?, retryMs?, maxWaitMs?, heartbeatMs?, staleMs? })`: lease 방식입니다. `<paths.data>/.scheduler.lock`을 `wx`로 만들어 `{pid, hostname, at, token}`를 적습니다(정보용 — 판정에는 쓰지 않음). 쥔 쪽은 작업이 도는 동안 `heartbeatMs`마다 파일 mtime을 갱신하고, **mtime이 `staleMs`보다 오래되면** 주인이 죽은 것으로 보고 회수합니다(내용이 깨졌거나 비어 있어도 같음). 못 얻으면 `retryMs`마다 재시도하다 `maxWaitMs`를 넘기면 던집니다. 회수는 파일을 `.stale.*` 이름으로 rename해 치운 뒤 다시 오래됐는지 확인하고 지웁니다(그사이 다른 프로세스가 새로 만든 잠금이었다면 `link`로 되돌림) — 두 대기자가 서로의 새 잠금을 지우지 않게 하려는 것입니다. 끝나면 내 token인 잠금만 지웁니다. 데이터 폴더가 없으면 만듭니다.
   - **pid 확인을 쓰지 않는 이유**: 잠금은 영속 볼륨에 있어 컨테이너가 강제 종료되면 남는데, 새 컨테이너의 프로세스가 같은 pid(보통 1)를 얻어 "살아 있음"으로 오판해 영원히 기다릴 수 있고, 별도 컨테이너에서 도는 1회 실행은 pid 공간이 달라 살아 있는 잠금을 죽은 것으로 오판해 지울 수 있습니다.
-  - 스케줄러는 SIGTERM·SIGINT를 받으면 타이머를 멈추고 쥔 잠금을 풀고 종료합니다. 수동 1회 실행은 `docker compose exec scheduler npx tsx bin/scheduler.ts run <작업>`이든 별도 `run` 컨테이너든 같은 잠금 파일로 직렬화됩니다.
+  - 스케줄러는 SIGTERM·SIGINT를 받으면 타이머를 멈추고 쥔 잠금을 풀고 종료합니다. 수동 1회 실행은 `docker compose exec scheduler node dist/bin/scheduler.js run <작업>`이든 별도 `run` 컨테이너든 같은 잠금 파일로 직렬화됩니다.
 - **상태** `recordStatus(작업, 오류?)`: 잠금 안에서 `status.json`을 갱신합니다. `lastRunAt`은 항상 갱신, 성공이면 `lastSuccessAt`만 갱신하고 `lastErrorAt`·`lastError`는 **그대로 둡니다**(마지막 실패 기록 보존; 지금 정상인지는 `lastSuccessAt`과 `lastErrorAt` 비교). 실패면 `lastErrorAt`·`lastError`(메시지)를 갱신합니다. `/api/status`로 공개되므로 오류 메시지에 비밀 값·CLI 출력 전문을 넣지 않습니다.
 - **HTTP** `fetchText(url, headers?)`·`fetchJson<T>(url, headers?)`: 전역 `fetch` + `http.userAgent` + `AbortSignal.timeout(http.timeoutMs)`. 2xx가 아니면 `HttpError`(`status` 필드; 401/403 구분용)를 던집니다.
 - **Claude 호출** `runClaudeJson(작업, 요청, 검증함수)`: 프롬프트 파일 + 요청 본문을 **stdin**으로 보내고(긴 본문이 인자 길이 제한에 걸리지 않게), 인자는 `claude.json`의 `args` + `--model <작업 모델>`. CLI 출력(`--output-format json`)의 `result` 문자열에서 ```json 울타리가 있으면 한 겹 벗기고 JSON으로 읽어 검증함수로 확인합니다. 토큰 없음·CLI 실패/timeout·`is_error`·JSON 아님·검증 실패는 모두 던집니다(`is_error`의 CLI 문구는 `/api/status`로 공개되므로 오류 메시지에 넣지 않고 stderr 로그에만 남김; 로그 길이 상한은 `claude.json` `logChars`)(작업은 실패로 기록되고 이전 데이터는 유지).
@@ -52,9 +58,9 @@ Task 2에서 추가: `bin/scheduler.ts`, `modules/scheduler/{index,lock,config}.
 - **`parsePatchList(html)`**: 목록 페이지(`/ko-kr/news/tags/patch-notes/`)의 `__NEXT_DATA__` → `props.pageProps.page.blades[type=articleCardGrid].items`에서 `{ title, url, publishedAt }`를 페이지 순서(최신 먼저) 그대로 돌려줍니다. **`url`은 절대 URL**(`https://www.leagueoflegends.com/ko-kr/news/game-updates/…`; 카드의 상대 경로에 사이트 주소를 붙임). 카드가 모두 패치노트인지는 보장되지 않아(`2025.S1.2 패치노트` 등) 필터는 수집 작업의 `pickLatestPatch`가 합니다.
 - **`parsePatchArticle(html)`**: 본문 페이지의 `__NEXT_DATA__` → `patchNotesRichText` 블레이드의 `richText.body`(HTML 문자열)를 `node-html-parser`로 읽습니다. `version`은 제목(`리그 오브 레전드 26.23 패치 노트` → `26.23`), `publishedAt`은 `displayedPublishDate`. 챔피언은 문서 순서로 훑다가 `h2#patch-champions`를 만난 뒤 다음 `h2` 전까지의 `.patch-change-block`만 모읍니다(아이템 절도 같은 블록 구조라서). 블록마다 `name`(`.change-title`), `context`(`blockquote.context`), `changes`(`<li>` 텍스트, 공백 정리, `⇒` 유지).
 - **실패 처리**: `__NEXT_DATA__`·`patchNotesRichText`·제목의 버전이 없으면 **던집니다**(페이지 구조 변경 = 실제 실패, 이전 데이터 유지). 챔피언 절이 없으면 **던지지 않고 `champions: []`**를 돌려주며, 수집 작업이 0명을 실패로 처리합니다.
-- **`lineDirection(줄, rules)`**: `⇒` 앞·뒤에서 숫자를 뽑아(천 단위 쉼표 `1,150`, 소수, `%`, 범위 `1,150~3,500`는 숫자 둘, 목록 `60/90/120`는 숫자 셋) 같은 자리끼리 비교합니다. 라벨(첫 `:` 앞)에 `lol.json`의 `lowerIsBetter` 문구가 있으면 부호를 뒤집습니다. 결과: 모두 같거나 오른 것만 있으면 `up`(상향), 내린 것만 있으면 `down`(하향), 오른 것과 내린 것이 섞이면 `mixed`. **`null`(코드로 판정 못 함)**: `⇒`가 없음, 이전·이후 숫자 개수가 다름(계수 신설·값 하나로 통일 등), 숫자가 모두 같음.
+- **`lineDirection(줄, rules)`**: `⇒` 앞·뒤에서 숫자를 뽑아(천 단위 쉼표 `1,150`, 소수, `%`, 범위 `1,150~3,500`는 숫자 둘, 목록 `60/90/120`는 숫자 셋) 같은 자리끼리 비교합니다. 라벨(첫 `:` 앞)에 `lol.json`의 `lowerIsBetter` 문구가 있으면 부호를 뒤집습니다. **애매어**: 라벨이나 이전·이후 값에 `lol.json`의 `ambiguousWords`(`감소`·`증가`)가 있으면 바로 `null`(예 `미니언 대상 첫 중첩 피해량: 50% 감소 ⇒ 45% 감소`는 숫자가 줄었어도 상향이고, `재사용 대기시간 감소: 10% ⇒ 15%`는 `lowerIsBetter`로 뒤집으면 틀림). 결과: 모두 같거나 오른 것만 있으면 `up`(상향), 내린 것만 있으면 `down`(하향), 오른 것과 내린 것이 섞이면 `mixed`. **`null`(코드로 판정 못 함)**: `⇒`가 없음, 이전·이후 숫자 개수가 다름(계수 신설·값 하나로 통일 등), 숫자가 모두 같음.
 - **`championVerdict(줄 방향 목록)`**: **모든 줄이 같은 방향**일 때만 판정합니다. 모두 `up`이면 `buff`, 모두 `down`이면 `nerf`. 줄이 없거나 섞였거나(`mixed` 포함) 판정 못 한 줄(`null`)이 하나라도 있으면 `null`이며, 이때는 부분 힌트 없이 Claude가 판정합니다.
-- **정확도 기준**: `test/lol-parse.test.ts`가 26.23(챔피언 13명, 25줄, 코드가 판정 못 한 줄 3개)의 챔피언별 결과를 고정합니다. 방향 규칙을 바꾸면 이 테스트가 먼저 깨집니다.
+- **정확도 기준**: `test/lol-parse.test.ts`가 26.23(챔피언 13명, 25줄, 코드가 판정 못 한 줄 4개)의 챔피언별 결과를 고정합니다. 방향 규칙을 바꾸면 이 테스트가 먼저 깨집니다. (26.23의 코드 판정 불가 줄은 `감소·증가` 애매어 규칙 이후 4줄.)
 - **픽스처 갱신** `src/test/fixtures/lol/{list,patch-26-23,patch-26-22}.html`은 실제 페이지를 **수정 없이** 저장한 것입니다(Prettier 제외). 구조가 바뀌었는지 볼 때만 다시 받습니다(받으면 테스트의 기대값도 새 페이지에 맞춰 손으로 확인하고 고쳐야 함):
 
   ```sh
@@ -80,6 +86,7 @@ Task 2에서 추가: `bin/scheduler.ts`, `modules/scheduler/{index,lock,config}.
 - **`changes`**: `[{ text, direction }]` — `text`는 원문 줄 그대로, `direction`은 `lineDirection` 결과(`up|down|mixed|null`). `context`는 파서가 뽑은 원문 설명.
 - **실패 조건 요약**(모두 던짐, 쓰지 않음): 목록에 패치 글 없음·페이지 구조 변경(`__NEXT_DATA__`·본문 없음)·챔피언 0명·Claude 토큰 없음/CLI 실패/깨진 JSON/검증 실패. HTTP 실패도 마찬가지(Data Dragon만 예외).
 - **Claude 사용량**: 새 패치 1개당 1회. 같은 버전은 3시간마다 돌아도 목록·본문 요청만 하고 Claude는 부르지 않습니다. 스케줄러가 다시 뜰 때도 저장된 버전이 같으면 부르지 않습니다. 단, 검증에 실패한 패치는 저장되지 않아 다음 주기에 다시 부릅니다.
+- **판정이 틀렸을 때 다시 처리하기**: 같은 버전은 다시 처리하지 않으므로, 운영 데이터 볼륨의 `data/lol-patch.json`을 지우고 `docker compose exec scheduler node dist/bin/scheduler.js run lol-patch`를 실행합니다(Claude를 한 번 부름). 그때까지 카드는 "아직 패치 정보가 없어요" 안내로 보입니다. 프롬프트·규칙을 고쳤다면 먼저 배포한 뒤에 합니다.
 - **테스트** `test/lol-patch-job.test.ts`: 26.23 픽스처, 가짜 `fetchText`·`fetchJson`·`claude`(가짜 Claude는 받은 검증기를 자기 응답에 실제로 돌림). 실제 CLI·네트워크는 부르지 않습니다.
 
 ## `maple-sunday` 수집 작업 (`modules/collector/jobs/maple-sunday.ts`, 순수 추출 `modules/maple/sunday.ts`)
@@ -87,20 +94,20 @@ Task 2에서 추가: `bin/scheduler.ts`, `modules/scheduler/{index,lock,config}.
 흐름: 키 확인 → `GET {apiBaseUrl}/notice-event`(헤더 `x-nxopen-api-key`) → `findSunday`(제목에 `maple.json` `keyword`가 있고 **이벤트가 아직 끝나지 않은**(`date_event_end` ≥ 지금) 공지 중 `date`가 가장 최근) → 없으면 `{ updatedAt, event: null }` 저장(실패 아님) → 있으면 `notice-event/detail?notice_id=` → `extractBenefits`(본문 HTML의 `li` 글, 공백 정리·중복 제거) → `{ title, url, startsAt, endsAt, benefits }` 저장(`startsAt/endsAt`은 `date_event_start/end` 값 그대로).
 
 - 선택 규칙: 종료 전인 공지만 "이번 주"로 봅니다. 월~목 이번 주 공지가 나오기 전에는 지난주 공지가 이미 끝났으므로 `event: null`입니다. 공지는 보통 금요일에 공개되고 금요일이 공휴일이면 목요일에 공개되는데, 요일을 코드에 박지 않고 종료 시각만 보므로 두 경우 모두 공개되는 즉시 잡힙니다.
-- 규칙 추출이 비면(본문이 이미지뿐이거나 `li`가 아닌 구조) Claude(`prompts/maple-sunday.md`, 출력 `{ benefits: string[] }`)로 뽑습니다. 단 **저장된 이벤트의 `url`이 같고 혜택이 있으면 Claude를 부르지 않고 그 혜택을 재사용**합니다(구독 사용량 보호). Claude 응답이 비거나 잘못되면 던지고 쓰지 않습니다.
+- 규칙 추출이 비면(본문이 이미지뿐이거나 `li`가 아닌 구조): **저장된 이벤트의 `url`이 같으면 그 혜택을 혜택 수와 상관없이(0줄 포함) 재사용**하고 Claude를 부르지 않습니다(구독 사용량 보호). `url`이 다르면 Claude(`prompts/maple-sunday.md`, 출력 `{ benefits: string[] }`)를 한 번 부르고, **응답이 빈 배열이어도 이벤트를 `benefits: []`로 저장**합니다(이미지뿐인 공지는 Claude도 못 읽음). 응답이 문자열 배열이 아니거나 빈 문자열이 있으면 던지고 쓰지 않습니다. 웹은 `benefits`가 비면 "혜택은 공지 원문에서 확인해 주세요"와 원문 링크를 보여 줍니다.
 - 실패(모두 던져 `status.json`에 남고 이전 파일은 그대로): 키 없음(`넥슨 API 키 없음`, 요청 없음), 401·403(`키가 거부됐습니다` — 만료·권한), 그 밖의 HTTP·네트워크 오류, Claude 실패. 키는 헤더에만 실리고 로그·오류·상태 문구에 들어가지 않습니다.
 - 확인한 API 모양: **문서 페이지가 JS 렌더링이라 자동으로 읽지 못했고 키도 없어 실제 응답을 보지 못했습니다.** 코드는 `event_notice[]`(항목 `title`·`url`·`notice_id`·`date`·`date_event_start`·`date_event_end`)와 상세 `contents`(HTML)를 가정합니다(`interfaces/index.ts`의 `NoticeEvent`·`NoticeEventDetail`). 키가 생기면 실제 응답으로 검증합니다.
-- 실제 공지 모양(공개 사이트 확인): 2026-11 공지는 본문에 혜택이 글로 있음(예 2026-11-29 "주문의 흔적 강화 비용 50% 할인", "사냥을 통해 획득할 수 있는 솔 에르다 2배 증가"). 그러나 "스페셜 썬데이 메이플"은 글과 이미지가 섞여 글만으로는 불완전하고, 2025-09-14 공지는 본문이 이미지 한 장뿐이었습니다. 이 경우 규칙은 빈 배열이고 Claude도 이미지는 못 읽어 실패할 수 있습니다(데이터는 이전 것 유지, 상태에 실패 기록).
+- 실제 공지 모양(공개 사이트 확인): 2026-11 공지는 본문에 혜택이 글로 있음(예 2026-11-29 "주문의 흔적 강화 비용 50% 할인", "사냥을 통해 획득할 수 있는 솔 에르다 2배 증가"). 그러나 "스페셜 썬데이 메이플"은 글과 이미지가 섞여 글만으로는 불완전하고, 2025-09-14 공지는 본문이 이미지 한 장뿐이었습니다. 이 경우 규칙은 빈 배열이고 Claude도 이미지는 못 읽어 `[]`로 답하며, 이벤트는 혜택 `[]`로 저장됩니다(같은 공지에 Claude 재호출 없음).
 
 ## API
 
 앱과 웹이 읽는 **계약**입니다. **필드는 더하기만** 하고 지우거나 이름을 바꾸지 않습니다. 시각은 ISO 8601 문자열입니다.
 
-| 경로                    | 응답(저장 파일이 있을 때, 그대로)                                                                                                                                                                                                                                                                                                                              | 파일 없을 때                       | 캐시                                                  |
-| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------- | ----------------------------------------------------- |
-| `GET /api/lol/patch`    | `data/lol-patch.json`: `{ updatedAt: string, patch: { version: string, title: string, url: string, publishedAt: string, champions: [{ name: string, key: string \| null, change: "buff" \| "nerf" \| "adjust", decidedBy: "rule" \| "llm", summary: string, context: string, changes: [{ text: string, direction: "up" \| "down" \| "mixed" \| null }] }] } }` | `{ updatedAt: null, patch: null }` | `Cache-Control: public, max-age=<api.cacheMaxAgeSec>` |
-| `GET /api/maple/sunday` | `data/maple-sunday.json`: `{ updatedAt: string, event: { title: string, url: string, startsAt: string, endsAt: string, benefits: string[] } \| null }` (`event`는 해당 공지가 없으면 `null`)                                                                                                                                                                   | `{ updatedAt: null, event: null }` | 위와 같음                                             |
-| `GET /api/status`       | `data/status.json`: `{ jobs: { [작업]: { lastRunAt, lastSuccessAt, lastErrorAt, lastError } } }`                                                                                                                                                                                                                                                               | `{ jobs: {} }`                     | 없음                                                  |
+| 경로                    | 응답(저장 파일이 있을 때. maple은 아래 끝난 이벤트 규칙 외에는 그대로)                                                                                                                                                                                                                                                                                                                | 파일 없을 때                       | 캐시                                                  |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------- | ----------------------------------------------------- |
+| `GET /api/lol/patch`    | `data/lol-patch.json`: `{ updatedAt: string, patch: { version: string, title: string, url: string, publishedAt: string, champions: [{ name: string, key: string \| null, change: "buff" \| "nerf" \| "adjust", decidedBy: "rule" \| "llm", summary: string, context: string, changes: [{ text: string, direction: "up" \| "down" \| "mixed" \| null }] }] } }`                        | `{ updatedAt: null, patch: null }` | `Cache-Control: public, max-age=<api.cacheMaxAgeSec>` |
+| `GET /api/maple/sunday` | `data/maple-sunday.json`: `{ updatedAt: string, event: { title: string, url: string, startsAt: string, endsAt: string, benefits: string[] } \| null }` (`event`는 해당 공지가 없거나, **저장된 이벤트의 `endsAt`이 지금보다 이전이면(끝난 이벤트) `null`** — 이때 `updatedAt`은 저장된 값 그대로. 수집이 6시간 간격이라 저장본에는 지난 공지가 남기 때문에 라우터가 응답 때 가립니다) | `{ updatedAt: null, event: null }` | 위와 같음                                             |
+| `GET /api/status`       | `data/status.json`: `{ jobs: { [작업]: { lastRunAt, lastSuccessAt, lastErrorAt, lastError } } }`                                                                                                                                                                                                                                                                                      | `{ jobs: {} }`                     | 없음                                                  |
 
 `key`는 Data Dragon 챔피언 id(아이콘 URL용)이고 못 맞추면 `null`입니다. 수집이 실패하면 이전 파일이 그대로라 응답도 이전 값입니다(`updatedAt`으로 신선도 확인). 응답에 쓰는 캐시 초는 `src/config/runtime.json`의 `api.cacheMaxAgeSec`. CORS는 두지 않습니다(앱은 네이티브, 웹은 같은 출처).
 
@@ -137,7 +144,7 @@ GET 외 메서드는 404입니다. `/api` 아래 없는 경로는 404 JSON(`{ "e
 | `UIT_IMAGE`       | `uit-conative:local` | 이미지 이름                                                 |
 
 - **컨테이너 사용자**: 기본은 이미지의 `node`(uid 1000). `UIT_CONFIG_DIR`의 비밀 파일(`token-info.json`·`nexon-info.json`)은 이 사용자가 읽을 수 있어야 하므로, 리눅스 호스트에서 권한 600이면 소유자가 uid 1000이어야 한다. 아니면 `UIT_USER="<호스트 uid>:<gid>"`로 맞춘다. `UIT_DATA_VOLUME`을 호스트 경로로 두면 그 폴더도 실행 사용자가 쓸 수 있어야 한다(이름 있는 볼륨은 이미지에서 `node` 소유로 초기화되므로 `UIT_USER`를 바꿨다면 호스트 경로를 쓰고 권한을 맞춘다). Docker Desktop for Mac은 바인드 마운트가 소유자를 가려 보통 문제없지만 미검증이다.
-- `web`: `127.0.0.1:${UIT_PORT}:8070`, 헬스체크는 node 한 줄로 `GET /api/status`. `scheduler`: 같은 이미지, 명령 `node dist/bin/scheduler.js`, 포트 없음. 둘 다 `init: true`(신호 전달), `restart: unless-stopped`. 토큰은 compose·Dockerfile에 없고 `config/token-info.json`을 코드가 읽어 `claude` 자식 프로세스에만 `CLAUDE_CODE_OAUTH_TOKEN`으로 넘긴다. CLI의 `HOME`은 `/home/node`(쓰기 가능, 컨테이너 안).
+- `web`: `127.0.0.1:${UIT_PORT}:8070`, 헬스체크는 node 한 줄로 `GET /api/status`. `scheduler`: 같은 이미지, 명령 `node dist/bin/scheduler.js`, 포트 없음. 둘 다 `init: true`(신호 전달), `restart: unless-stopped`. 토큰은 compose·Dockerfile에 없고 `config/token-info.json`을 코드가 읽어 `claude` 자식 프로세스에만 `CLAUDE_CODE_OAUTH_TOKEN`으로 넘긴다. CLI의 `HOME`은 `/home/node`(쓰기 가능, 컨테이너 안). **주의**: `UIT_USER`를 이미지 `/etc/passwd`에 없는 uid로 두면 `HOME`이 `/`로 잡혀 쓰기 불가일 수 있고 `claude` CLI가 설정 폴더를 못 만들 수 있다. 이 경우 compose 서비스의 `environment`에 `HOME=/tmp`를 더하면 되지만, 지금 설정에서는 검증하지 못해 문서로만 남긴다(기본 uid 1000에서는 해당 없음).
 - 빌드·기동: `docker compose build`, `docker compose up -d web`(확인 후) `docker compose up -d scheduler`. 스케줄러는 뜰 때 작업이 한 번 돌아 Claude를 부를 수 있다.
 - 수동 1회 실행: `docker compose exec scheduler node dist/bin/scheduler.js run lol-patch` (**실제로 Claude를 부를 수 있음**, 같은 패치는 다시 처리하지 않음).
 - 웹은 `public/index.html`이 없으면(프론트 미빌드) 시작하지 않고 메시지를 낸다(`bin/www.ts`).

@@ -50,6 +50,16 @@ describe('lineDirection', () => {
     });
 });
 
+describe('lineDirection 애매어', () => {
+    it('실제 26.22 멜 줄(감소가 값에 들어 있음)은 null', () => {
+        expect(lineDirection('미니언 대상 첫 중첩 피해량: 50% 감소 ⇒ 45% 감소', rules)).toBeNull();
+    });
+    it('라벨에 감소·증가가 있으면 null(재사용 대기시간 감소는 lowerIsBetter로 뒤집지 않음)', () => {
+        expect(lineDirection('재사용 대기시간 감소: 10% ⇒ 15%', rules)).toBeNull();
+        expect(lineDirection('피해량 증가: 10% ⇒ 15%', rules)).toBeNull();
+    });
+});
+
 describe('championVerdict', () => {
     it('모두 up이면 buff, 모두 down이면 nerf', () => {
         expect(championVerdict(['up', 'up'])).toBe('buff');
@@ -77,7 +87,7 @@ describe('loadLolRules', () => {
     it('모르는 키·빠진 키는 거부', () => {
         const dir = mkdtempSync(join(tmpdir(), 'lol-rules-'));
         const extra = join(dir, 'extra.json');
-        writeFileSync(extra, JSON.stringify({ lowerIsBetter: [], extra: 1 }));
+        writeFileSync(extra, JSON.stringify({ lowerIsBetter: [], ambiguousWords: [], extra: 1 }));
         expect(() => loadLolRules(extra)).toThrow(/모르는 키 extra/);
         const missing = join(dir, 'missing.json');
         writeFileSync(missing, '{}');

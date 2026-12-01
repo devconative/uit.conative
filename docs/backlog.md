@@ -19,3 +19,4 @@
 - 읽기 권한 확인(`docker compose up -d web scheduler` 직후, 값은 출력하지 않음): `docker compose exec scheduler node -e "const fs=require('fs');for(const f of ['token-info','nexon-info'])fs.accessSync('config/'+f+'.json',fs.constants.R_OK);console.log('ok')"`. 실패하면 파일 소유자를 맞추거나(`chown`) `UIT_USER="<호스트 uid>:<gid>"`를 운영 스크립트가 넘기고 데이터 호스트 경로 권한도 맞춘다
 - 첫 반영 순서: 운영 스크립트에 앱 등록(`UIT_PORT`·`UIT_CONFIG_DIR`·`UIT_DATA_VOLUME` 전달) → `docker compose build` → `web`만 먼저 올려 `curl 127.0.0.1:8070/api/status`가 200인지 확인 → Tunnel 연결 → `scheduler` 올리기(처음 한 번 Claude 호출) → `/api/status`에서 작업 결과 확인 → 첫 LoL 판정을 **원문 패치노트와 대조** → 이상 없으면 `dev` → `main` 병합·push(운영자 승인)
 - x64 이미지는 빌드해 보지 않았다(운영 맥이 x64면 첫 빌드에서 `claude --version` 확인)
+- LoL 판정이 틀렸을 때 다시 처리: 운영 데이터 볼륨의 `data/lol-patch.json`을 지우고 `docker compose exec scheduler node dist/bin/scheduler.js run lol-patch`(Claude를 한 번 부름). 그때까지 LoL 카드는 빈 안내 문구만 보인다. 프롬프트·규칙을 고쳤다면 먼저 배포한 뒤에 한다(자세한 내용은 `docs/reference.md`).

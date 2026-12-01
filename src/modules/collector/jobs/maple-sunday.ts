@@ -19,14 +19,9 @@ export interface ClaudeBenefits {
     benefits: string[];
 }
 
-/** `{ benefits }`가 비어 있지 않은 문자열 배열일 때만 통과. */
+/** `{ benefits }`가 문자열 배열(비어 있어도 됨: 이미지뿐인 공지)이고 각 줄이 비어 있지 않을 때만 통과. */
 export function isClaudeBenefits(value: unknown): value is ClaudeBenefits {
-    return (
-        isObject(value) &&
-        Array.isArray(value.benefits) &&
-        value.benefits.length > 0 &&
-        value.benefits.every((line) => typeof line === 'string' && line.trim() !== '')
-    );
+    return isObject(value) && Array.isArray(value.benefits) && value.benefits.every((line) => typeof line === 'string' && line.trim() !== '');
 }
 
 /** 401·403은 키 문제라 원인을 알 수 있게 바꿔 던진다(키 값은 넣지 않음). */
@@ -54,10 +49,10 @@ export async function runMapleSunday(deps: MapleSundayDeps): Promise<void> {
         const detail = await nexonJson<NoticeEventDetail>(deps, deps.apiKey, `${base}/notice-event/detail?notice_id=${notice.notice_id}`);
         let benefits = extractBenefits(detail.contents);
         if (benefits.length === 0) {
-            // 같은 공지를 이미 저장했으면(본문이 이미지뿐이라 규칙이 비는 경우) Claude를 다시 부르지 않고 저장된 혜택을 쓴다.
+            // 같은 공지를 이미 저장했으면(본문이 이미지뿐이라 규칙이 비는 경우) 혜택이 몇 줄이든(0줄 포함) Claude를 다시 부르지 않는다.
             const previous = readData<MapleSundayData>('maple-sunday', deps.dataDir)?.event;
             benefits =
-                previous?.url === notice.url && previous.benefits.length > 0
+                previous?.url === notice.url
                     ? previous.benefits
                     : (await deps.claude(JSON.stringify({ title: detail.title, contents: detail.contents }), isClaudeBenefits)).benefits.map((line) =>
                           line.trim()

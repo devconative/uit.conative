@@ -12,16 +12,18 @@ function numbersOf(text: string): number[] {
  * `항목: 이전 ⇒ 이후` 한 줄의 방향. 상향 up / 하향 down / 일부 오르고 일부 내리면 mixed.
  * ⇒가 없거나, 이전·이후의 숫자 개수가 다르거나, 숫자가 모두 같으면 null(코드로 판정 못 함).
  * 라벨(첫 `:` 앞)이 rules.lowerIsBetter 문구를 포함하면 감소를 상향으로 본다.
+ * 라벨이나 이전·이후 값에 rules.ambiguousWords(감소·증가)가 들어 있으면 숫자의 뜻이 뒤집힐 수 있어 null.
  */
 export function lineDirection(text: string, rules: LolRules): LineDirection | null {
     const arrow = text.indexOf(ARROW);
     if (arrow < 0) return null;
+    const colon = text.indexOf(':');
+    const label = colon >= 0 && colon < arrow ? text.slice(0, colon) : '';
+    if (rules.ambiguousWords.some((word) => text.includes(word))) return null;
     const before = numbersOf(text.slice(0, arrow));
     const after = numbersOf(text.slice(arrow + ARROW.length));
     if (before.length === 0 || before.length !== after.length) return null;
 
-    const colon = text.indexOf(':');
-    const label = colon >= 0 && colon < arrow ? text.slice(0, colon) : '';
     const sign = rules.lowerIsBetter.some((keyword) => label.includes(keyword)) ? -1 : 1;
 
     let up = false;
