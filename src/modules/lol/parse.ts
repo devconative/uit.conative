@@ -4,6 +4,7 @@ import { isObject, type Json } from '../env';
 
 const SITE = 'https://www.leagueoflegends.com';
 const CHAMPION_SECTION_ID = 'patch-champions';
+const ITEM_SECTION_ID = 'patch-items';
 const VERSION = /(\d+\.\d+)/;
 
 function nextData(html: string): Json {
@@ -41,16 +42,16 @@ export function parsePatchList(html: string): PatchListItem[] {
     });
 }
 
-/** 문서 순서로 훑으며 `h2#patch-champions`부터 다음 h2 전까지의 patch-change-block만 모은다(아이템 절도 같은 블록 구조라 범위를 잘라야 한다). */
-function championBlocks(body: HTMLElement): HTMLElement[] {
+/** 문서 순서로 훑으며 `h2#<sectionId>`부터 다음 h2 전까지의 patch-change-block만 모은다(챔피언·아이템 절이 같은 블록 구조라 범위를 잘라야 한다). */
+function sectionBlocks(body: HTMLElement, sectionId: string): HTMLElement[] {
     const blocks: HTMLElement[] = [];
-    let inChampions = false;
+    let inSection = false;
     const walk = (node: HTMLElement): void => {
         for (const child of node.childNodes) {
             if (!(child instanceof HTMLElement)) continue;
-            if (child.tagName === 'H2') inChampions = child.id === CHAMPION_SECTION_ID;
+            if (child.tagName === 'H2') inSection = child.id === sectionId;
             else if (child.classList.contains('patch-change-block')) {
-                if (inChampions) blocks.push(child);
+                if (inSection) blocks.push(child);
             } else walk(child);
         }
     };
@@ -68,7 +69,24 @@ function toChampion(block: HTMLElement): RawChampion {
     };
 }
 
-/** 패치 본문 페이지 → 버전·제목·공개 시각·챔피언별 변경. 챔피언 절이 없으면 champions는 빈 배열(수집 쪽이 0명을 실패로 본다). */
+/**
+ * 아이템 절의 블록 하나에는 아이템이 여러 개 들어 있을 수 있다(26.22: 도란의 활·지배자의 피갑옷이 한 블록). `.change-title`마다 새 아이템을 시작하고,
+ * 그 뒤의 첫 인용문을 설명으로, `li`와 `⇒`가 든 본문 단락(`<p>응징: … ⇒ …</p>`처럼 목록 밖에 적힌 변경)을 변경 줄로 모은다.
+ */
+function toItems(block: HTMLElement): RawChampion[] {
+    const items: RawChampion[] = [];
+    for (const node of block.querySelectorAll('.change-title, blockquote.context, li, p')) {
+        if (node.classList.contains('change-title')) items.push({ name: clean(node.text), context: '', changes: [] });
+        const item = items[items.length - 1];
+        if (!item) continue;
+        if (node.tagName === 'BLOCKQUOTE') item.context ||= clean(node.text);
+        else if (node.tagName === 'LI') item.changes.push(clean(node.text));
+        else if (node.tagName === 'P' && node.text.includes('⇒') && !node.closest('li, blockquote')) item.changes.push(clean(node.text));
+    }
+    return items;
+}
+
+/** 패치 본문 페이지 → 버전·제목·공개 시각·챔피언별·아이템별 변경. 챔피언 절이 없으면 champions는 빈 배열(수집 쪽이 0명을 실패로 본다). 아이템 절이 없으면 items는 빈 배열(정상: 시즌 첫 패치처럼 구조가 다른 패치도 있다). */
 export function parsePatchArticle(html: string): PatchArticle {
     const page = pageOf(nextData(html));
     const [blade] = bladesOf(page, 'patchNotesRichText');
@@ -77,10 +95,12 @@ export function parsePatchArticle(html: string): PatchArticle {
     if (typeof page.title !== 'string' || typeof page.displayedPublishDate !== 'string') throw new Error('페이지에 title·displayedPublishDate가 없습니다');
     const version = VERSION.exec(page.title)?.[1];
     if (!version) throw new Error(`제목에서 패치 버전을 찾지 못했습니다: ${page.title}`);
+    const body = parse(richText.body);
     return {
         version,
         title: page.title,
         publishedAt: page.displayedPublishDate,
-        champions: championBlocks(parse(richText.body)).map(toChampion)
+        champions: sectionBlocks(body, CHAMPION_SECTION_ID).map(toChampion),
+        items: sectionBlocks(body, ITEM_SECTION_ID).flatMap(toItems)
     };
 }

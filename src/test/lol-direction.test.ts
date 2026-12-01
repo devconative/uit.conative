@@ -60,6 +60,33 @@ describe('lineDirection 애매어', () => {
     });
 });
 
+// 아이템 가격은 오르면 하향이다. 줄은 26.1 원문(patch-26-1.html)의 실제 줄이다.
+describe('lineDirection 아이템 가격', () => {
+    it.each([
+        ['총가격: 2,900골드 ⇒ 3,050골드', 'down'],
+        ['총가격: 2,750골드 ⇒ 2,700골드', 'up'],
+        ['총가격: 2,500골드 ⇒ 2,800골드', 'down'],
+        ['가격: 3,300골드 ⇒ 3,000골드', 'up'],
+        ['가격: 3,100골드 ⇒ 3,300골드', 'down']
+    ])('%s → %s', (line, direction) => expect(lineDirection(line, rules)).toBe(direction));
+
+    it('가격 아닌 골드(처치 골드·미니언 골드 등)는 오르면 상향 그대로', () => {
+        expect(lineDirection('처치 골드: 25 ⇒ 75', rules)).toBe('up');
+        expect(lineDirection('근접 미니언 골드: 21 ⇒ 20', rules)).toBe('down');
+        expect(lineDirection('시작 골드: 500골드 ⇒ 1,400골드', rules)).toBe('up');
+    });
+
+    it('아이템 조합식 줄은 재료까지 바뀌어 총액을 알 수 없으니 판정하지 않는다(null)', () => {
+        expect(
+            lineDirection(
+                '아이템 조합식: 곡괭이 + 콜필드의 전투 망치 + 민첩성의 망토 + 375골드 ⇒ 광휘의 검 + 콜필드의 전투 망치 + 민첩성의 망토 + 350골드',
+                rules
+            )
+        ).toBeNull();
+        expect(lineDirection('아이템 조합식: 톱날 단검 + 콜필드의 전투 망치 + 450골드 ⇒ 톱날 단검 + 콜필드의 전투 망치 + 750골드', rules)).toBeNull();
+    });
+});
+
 describe('championVerdict', () => {
     it('모두 up이면 buff, 모두 down이면 nerf', () => {
         expect(championVerdict(['up', 'up'])).toBe('buff');

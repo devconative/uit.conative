@@ -74,6 +74,8 @@ export interface PatchArticle {
     title: string;
     publishedAt: string;
     champions: RawChampion[];
+    /** `#patch-items` 절의 아이템별 변경(챔피언과 같은 모양). 절이 없으면 빈 배열 */
+    items: RawChampion[];
 }
 
 /** `config/lol.json` 전체. 방향 규칙(LolRules)에 수집 설정이 더해진다. */

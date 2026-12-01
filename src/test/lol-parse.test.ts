@@ -4,12 +4,15 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import type { ChampionVerdict, RawChampion } from '../interfaces';
 import { championVerdict, lineDirection } from '../modules/lol/direction';
 import { parsePatchArticle, parsePatchList } from '../modules/lol/parse';
 import { loadLolRules } from '../modules/lol/rules';
 
 const fixture = (name: string): string => readFileSync(resolve(__dirname, 'fixtures/lol', name), 'utf8');
 const rules = loadLolRules();
+const itemVerdicts = (items: RawChampion[]): Record<string, ChampionVerdict | null> =>
+    Object.fromEntries(items.map((item) => [item.name, championVerdict(item.changes.map((line) => lineDirection(line, rules)))]));
 
 describe('parsePatchList', () => {
     const list = parsePatchList(fixture('list.html'));
@@ -89,6 +92,46 @@ describe('parsePatchArticle 26.23', () => {
             ['크산테', '총공세 상태 충전 시간 비례 피해량 증가'],
             ['신드라', '재사용 대기시간']
         ]);
+    });
+});
+
+// 아이템 절(#patch-items)은 원문을 읽어 정했다. 26.23: 벼락폭풍검 1개·1줄(추가 피해량 [9%||7%] ⇒ [8%||6%], 하향 → nerf).
+describe('parsePatchArticle 26.23 아이템', () => {
+    const { items } = parsePatchArticle(fixture('patch-26-23.html'));
+
+    it('아이템 1개와 변경 1줄', () => {
+        expect(items.map((item) => item.name)).toEqual(['벼락폭풍검']);
+        expect(items.flatMap((item) => item.changes)).toHaveLength(1);
+        expect(items[0]?.context).toContain('발동 피해량을 하향했습니다');
+        expect(items[0]?.changes[0]).toBe('추가 피해량: 대상 현재 체력의 [9% || 7%] ⇒ 대상 현재 체력의 [8% || 6%]');
+    });
+
+    it('규칙 판정이 손으로 읽은 방향과 같다', () => {
+        expect(itemVerdicts(items)).toEqual({ 벼락폭풍검: 'nerf' });
+    });
+});
+
+// 26.22: 한 블록에 아이템 둘(도란의 활, 지배자의 피갑옷). 지배자의 피갑옷의 응징 줄은 목록(li) 밖 단락(p)이라 단락도 모은다.
+describe('parsePatchArticle 26.22 아이템', () => {
+    const { items } = parsePatchArticle(fixture('patch-26-22.html'));
+
+    it('한 블록 안의 아이템 둘을 나누고 li·⇒ 단락을 모두 모은다', () => {
+        expect(items.map((item) => item.name)).toEqual(['도란의 활', '지배자의 피갑옷']);
+        expect(items.flatMap((item) => item.changes)).toHaveLength(3);
+        expect(items[0]?.changes).toEqual(['공격력: 8 ⇒ 7']);
+        expect(items[1]?.changes).toEqual(['공격력: 30 ⇒ 40', '응징: 잃은 체력에 따라 총공격력 +0~12% ⇒ 잃은 체력에 따라 총공격력 +0~10%']);
+        expect(items[0]?.context).toContain('소폭 하향');
+        expect(items[1]?.context).toContain('상향이 되도록');
+    });
+
+    it('규칙 판정: 도란의 활 하향, 지배자의 피갑옷은 상향 줄과 하향 줄이 섞여 Claude 몫', () => {
+        expect(itemVerdicts(items)).toEqual({ '도란의 활': 'nerf', '지배자의 피갑옷': null });
+    });
+});
+
+describe('parsePatchArticle 아이템 절이 없을 때', () => {
+    it('26.1(시즌 첫 패치)은 #patch-items가 없어(신규·복귀·변경 아이템 절이 다른 구조) items가 빈 배열', () => {
+        expect(parsePatchArticle(fixture('patch-26-1.html')).items).toEqual([]);
     });
 });
 

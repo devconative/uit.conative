@@ -312,6 +312,17 @@ describe('pickLatestPatch (목록 필터)', () => {
         expect(pickLatestPatch(mixed, config.patchUrlPattern).title).toBe('26.21 패치 노트');
     });
 
+    it('TFT 패치 글(teamfight-tactics-patch-16-1-notes)은 고르지 않는다', () => {
+        const tft = {
+            title: '전략적 팀 전투 패치 16.1 노트',
+            url: 'https://www.leagueoflegends.com/ko-kr/news/game-updates/teamfight-tactics-patch-16-1-notes',
+            publishedAt: '2026-01-01T00:00:00.000Z'
+        };
+        expect(new RegExp(config.patchUrlPattern).test(new URL(tft.url).pathname)).toBe(false);
+        expect(() => pickLatestPatch([tft], config.patchUrlPattern)).toThrow(/패치/);
+        expect(pickLatestPatch([tft, ...list], config.patchUrlPattern).url).toBe(ARTICLE_URL);
+    });
+
     it('시즌 첫 패치(26.1, patch-26-1-notes)와 이전 해 25.x 글을 잡고, 2025.S1.x·13.1B 같은 비정형 글은 건너뛴다(2026-12-02 목록 기준)', () => {
         const matcher = new RegExp(config.patchUrlPattern);
         const picked = (item: { url: string }): boolean => matcher.test(new URL(item.url).pathname);
