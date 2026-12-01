@@ -59,7 +59,7 @@
 
 ### 7. 첫 LoL 판정 대조
 
-- **무엇을**: 웹 LoL 카드에서 챔피언마다 상향/하향/조정을 원문 패치노트(칩을 누르면 나오는 원문 링크)와 대조합니다.
+- **무엇을**: 웹 LoL 카드에서 챔피언마다 상향/하향/조정을 원문 패치노트(카드 아래 "원문 패치노트 보기" 링크)와 대조합니다. 칩을 누르면 그 챔피언의 요약과 원문 변경 줄이 펼쳐집니다.
 - **확인 방법**: 상향·하향·조정이 원문 변경 줄의 방향과 맞으면 통과.
 - **틀렸을 때**: 운영 데이터 볼륨의 `data/lol-patch.json`과 `data/lol-patch-attempts.json`을 지우고(볼륨 이름이면 `docker compose exec scheduler sh -c "rm -f data/lol-patch.json data/lol-patch-attempts.json"`, 호스트 경로면 그 폴더에서 직접) `docker compose exec scheduler node dist/bin/scheduler.js run lol-patch`(Claude를 한 번 부름, 그때까지 LoL 카드는 빈 안내; 스케줄러가 떠 있는 중에 실행해도 안전합니다 — 잠금이 순서대로 실행시킴). 프롬프트·규칙을 고쳤다면 **먼저 배포한 뒤에** 합니다. 어떤 챔피언이 어떻게 틀렸는지 Claude Code에 알려 주면 규칙·프롬프트를 개선합니다. 상한을 더 올리려면 `src/config/lol.json`의 `maxClaudeAttemptsPerVersion`.
 
