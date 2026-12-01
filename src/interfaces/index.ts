@@ -3,6 +3,7 @@ export interface Env {
     paths: { data: string; public: string; prompts: string };
     ai: { claudeBin: string; timeoutMs: number };
     logging: { level: string; access: boolean };
+    http: { timeoutMs: number; userAgent: string };
     tokens: { claudeCodeOauthToken: string | null };
     nexon: { apiKey: string | null };
 }
@@ -23,4 +24,23 @@ export interface JobStatus {
 
 export interface StatusData {
     jobs: Record<string, JobStatus>;
+}
+
+export type JobModuleName = 'lol-patch' | 'maple-sunday';
+
+export interface JobDef {
+    name: string;
+    module: string;
+    intervalMin: number;
+}
+
+export interface ScheduleConfig {
+    timeZone: string;
+    lock: { retryMs: number; maxWaitMs: number };
+    jobs: JobDef[];
+}
+
+export interface ClaudeConfig {
+    args: string[];
+    tasks: Record<JobModuleName, { model: string }>;
 }

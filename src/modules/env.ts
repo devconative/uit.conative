@@ -2,13 +2,14 @@ import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { Env, LoadEnvOptions } from '../interfaces';
 
-type Shape = { [key: string]: 'string' | 'number' | 'boolean' | Shape };
+export type Shape = { [key: string]: 'string' | 'number' | 'boolean' | 'string[]' | 'array' | Shape };
 
 const CONFIG_SHAPE: Shape = {
     server: { nodeEnv: 'string', port: 'number' },
     paths: { data: 'string', public: 'string', prompts: 'string' },
     ai: { claudeBin: 'string', timeoutMs: 'number' },
-    logging: { level: 'string', access: 'boolean' }
+    logging: { level: 'string', access: 'boolean' },
+    http: { timeoutMs: 'number', userAgent: 'string' }
 };
 const TOKEN_SHAPE: Shape = { claudeCodeOauthToken: 'string' };
 const NEXON_SHAPE: Shape = { apiKey: 'string' };
@@ -17,14 +18,21 @@ const RUNTIME_FILE = 'config/runtime.json';
 const TOKEN_FILE = 'config/token-info.json';
 const NEXON_FILE = 'config/nexon-info.json';
 
-type Json = { [key: string]: unknown };
+export type Json = { [key: string]: unknown };
 
-function isObject(value: unknown): value is Json {
+export function isObject(value: unknown): value is Json {
     return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-function readJson(file: string): Json {
-    const parsed: unknown = JSON.parse(readFileSync(resolve(process.cwd(), file), 'utf8'));
+/** 깨진 JSON이면 파일 이름만 말한다(Node의 메시지는 내용 조각을 인용해 비밀 값이 샐 수 있음). */
+export function readJson(file: string): Json {
+    const text = readFileSync(resolve(process.cwd(), file), 'utf8');
+    let parsed: unknown;
+    try {
+        parsed = JSON.parse(text);
+    } catch {
+        throw new Error(`${file}: JSON 형식이 잘못되었습니다`);
+    }
     if (!isObject(parsed)) throw new Error(`${file}: 최상위가 객체가 아닙니다`);
     return parsed;
 }
@@ -38,7 +46,7 @@ function deepMerge(base: Json, overlay: Json): Json {
     return result;
 }
 
-function validate(value: unknown, shape: Shape, where: string): void {
+export function validate(value: unknown, shape: Shape, where: string): void {
     if (!isObject(value)) throw new Error(`${where}: 객체여야 합니다`);
     for (const key of Object.keys(value)) {
         if (!(key in shape)) throw new Error(`${where}: 모르는 키 ${key}`);
@@ -47,7 +55,11 @@ function validate(value: unknown, shape: Shape, where: string): void {
         const actual = value[key];
         const path = `${where}.${key}`;
         if (actual === undefined) throw new Error(`${path}: 키가 없습니다`);
-        if (typeof expected === 'string') {
+        if (expected === 'string[]') {
+            if (!Array.isArray(actual) || actual.some((item) => typeof item !== 'string')) throw new Error(`${path}: 문자열 배열이어야 합니다`);
+        } else if (expected === 'array') {
+            if (!Array.isArray(actual)) throw new Error(`${path}: 배열이어야 합니다`);
+        } else if (typeof expected === 'string') {
             if (typeof actual !== expected) throw new Error(`${path}: ${expected}이어야 합니다`);
         } else {
             validate(actual, expected, path);

@@ -4,17 +4,19 @@
 
 ## `runtime.json` (운영 기본값, git 포함)
 
-| 키 | 뜻 |
-|---|---|
-| `server.nodeEnv` | 실행 환경 이름(`production`·`test` 등). 로그에 찍힘 |
-| `server.port` | 웹 서버 포트(운영 8070) |
-| `paths.data` | 스케줄러가 쓰고 웹이 읽는 데이터 폴더(`data/*.json`) |
-| `paths.public` | 빌드된 웹 파일 폴더(Task 7에서 사용) |
-| `paths.prompts` | Claude 프롬프트 폴더(`config/prompts`) |
-| `ai.claudeBin` | `claude` CLI 실행 파일 이름·경로 |
-| `ai.timeoutMs` | CLI 호출 제한 시간(ms) |
-| `logging.level` | pino 로그 수준(`info`·`silent` 등) |
-| `logging.access` | `true`면 요청 로그(pino-http) 출력 |
+| 키               | 뜻                                                       |
+| ---------------- | -------------------------------------------------------- |
+| `server.nodeEnv` | 실행 환경 이름(`production`·`test` 등). 로그에 찍힘      |
+| `server.port`    | 웹 서버 포트(운영 8070)                                  |
+| `paths.data`     | 스케줄러가 쓰고 웹이 읽는 데이터 폴더(`data/*.json`)     |
+| `paths.public`   | 빌드된 웹 파일 폴더(Task 7에서 사용)                     |
+| `paths.prompts`  | Claude 프롬프트 폴더(`config/prompts`)                   |
+| `ai.claudeBin`   | `claude` CLI 실행 파일 이름·경로                         |
+| `ai.timeoutMs`   | CLI 호출 제한 시간(ms)                                   |
+| `logging.level`  | pino 로그 수준(`info`·`silent` 등)                       |
+| `logging.access` | `true`면 요청 로그(pino-http) 출력                       |
+| `http.timeoutMs` | 외부 사이트 요청(`fetchText`·`fetchJson`) 제한 시간(ms)  |
+| `http.userAgent` | 외부 요청의 User-Agent(Riot가 브라우저 비슷한 값을 요구) |
 
 `runtime.json`에 `tokens`·`nexon` 키를 두면 시작하지 않습니다(비밀 값은 git 파일에 두지 않음).
 
@@ -22,12 +24,12 @@
 
 모양은 `*.example.json`을 복사해 만듭니다. 값은 출력·문서·로그에 옮기지 않습니다.
 
-| 파일 | 키 | 쓰임 |
-|---|---|---|
+| 파일              | 키                     | 쓰임                                                             |
+| ----------------- | ---------------------- | ---------------------------------------------------------------- |
 | `token-info.json` | `claudeCodeOauthToken` | 컨테이너 안 `claude` CLI 인증(`Env.tokens.claudeCodeOauthToken`) |
-| `nexon-info.json` | `apiKey` | 넥슨 Open API(`Env.nexon.apiKey`) |
+| `nexon-info.json` | `apiKey`               | 넥슨 Open API(`Env.nexon.apiKey`)                                |
 
-파일이 없으면 해당 값은 `null`이고, 그 값이 필요한 작업은 건너뛰어 상태에 남깁니다(Task 2 이후).
+파일이 없으면 해당 값은 `null`입니다. `claudeCodeOauthToken`이 `null`이면 Claude를 부르는 작업이 "토큰이 없습니다"로 실패해 `status.json`에 남습니다. 토큰은 `claude` CLI 자식 프로세스의 환경(`CLAUDE_CODE_OAUTH_TOKEN`)에만 실리고 인자·로그·오류 메시지에는 들어가지 않습니다. 비밀 파일이 깨진 JSON이면 오류에는 파일 이름만 나옵니다(내용 조각 없음).
 
 ## 실행 인자와 병합 순서
 
@@ -35,3 +37,25 @@
 - `--runtime-base <파일>`: `runtime.json` **대신** 기본값으로 쓸 파일(완전한 모양). 주면 비밀 파일을 **읽지 않아** `tokens`·`nexon` 값은 `null`입니다. 테스트는 `config/runtime.test.json`을 씁니다(포트 18070, 로그 꺼짐).
 - 순서: 기본(`--runtime-base` 파일, 없으면 `runtime.json`) → `--runtime` 병합 → 모양 검사 → 비밀 파일 붙임(`--runtime-base`가 없을 때만).
 - 예: `npx tsx bin/www.ts --runtime /경로/override.json`
+
+## `schedule.json` (스케줄러, git 포함)
+
+| 키                   | 뜻                                                                                                            |
+| -------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `timeZone`           | 스케줄러 로그 시각의 시간대(`Asia/Seoul`)                                                                     |
+| `lock.retryMs`       | 잠금을 못 얻었을 때 다시 시도하는 간격(ms)                                                                    |
+| `lock.maxWaitMs`     | 잠금을 기다리는 최대 시간(ms). 넘기면 그 실행은 실패                                                          |
+| `jobs[].name`        | 작업 이름(`status.json` 키, 로그 `[이름]`, `run <이름>`)                                                      |
+| `jobs[].module`      | 작업 등록표(`modules/collector/jobs/index.ts`의 `JOB_MODULES`) 키. 등록되지 않았으면 스케줄러가 시작하지 않음 |
+| `jobs[].intervalMin` | 실행 주기(분). 시작할 때 한 번 바로 돌고 이후 이 간격으로                                                     |
+
+키가 빠지거나 모르는 키가 있으면 시작하지 않습니다.
+
+## `claude.json` (Claude CLI 호출)
+
+| 키                   | 뜻                                                                           |
+| -------------------- | ---------------------------------------------------------------------------- |
+| `args`               | `claude` CLI 공통 인자(비대화형 `-p`, JSON 출력, 도구 없음, 세션 저장 안 함) |
+| `tasks.<작업>.model` | 작업별 모델(`--model`로 뒤에 붙음). 작업은 `lol-patch`·`maple-sunday`        |
+
+프롬프트는 `paths.prompts/<작업>.md`(`config/prompts/`)이고, 그 내용 + 요청 본문을 stdin으로 CLI에 보냅니다(Task 4·5에서 파일을 만듭니다).

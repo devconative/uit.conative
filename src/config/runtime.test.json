@@ -2,5 +2,9 @@
     "server": { "nodeEnv": "test", "port": 18070 },
     "paths": { "data": "data", "public": "public", "prompts": "config/prompts" },
     "ai": { "claudeBin": "claude", "timeoutMs": 5000 },
-    "logging": { "level": "silent", "access": false }
+    "logging": { "level": "silent", "access": false },
+    "http": {
+        "timeoutMs": 3000,
+        "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36"
+    }
 }

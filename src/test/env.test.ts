@@ -14,7 +14,8 @@ const validBase = {
     server: { nodeEnv: 'test', port: 19000 },
     paths: { data: 'data', public: 'public', prompts: 'config/prompts' },
     ai: { claudeBin: 'claude', timeoutMs: 1000 },
-    logging: { level: 'silent', access: false }
+    logging: { level: 'silent', access: false },
+    http: { timeoutMs: 1000, userAgent: 'test' }
 };
 
 describe('loadEnv', () => {

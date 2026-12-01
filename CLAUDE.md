@@ -9,7 +9,7 @@
   - 구현 계획 `docs/superpowers/plans/2026-12-01-uit.md`(Task 1~8)
   - 롤 데이터 소스 조사 `docs/research/2026-12-01-lol-patch-sources.md`
   - 문서 목록·결정 이력 `docs/README.md`
-- 지금 상태(2026-12-01): Task 1(뼈대 — 설정 로더·웹 서버·`/api/status`) 완료. 다음은 계획의 Task 2(스케줄러).
+- 지금 상태(2026-12-01): Task 1(뼈대)·Task 2(스케줄러·잠금·Claude CLI 호출) 완료. 다음은 계획의 Task 3. 작업 등록표가 비어 있어 `bin/scheduler.ts`는 Task 5까지 시작을 거부합니다(정상).
 
 ## 작업 규칙
 
