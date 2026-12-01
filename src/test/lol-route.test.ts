@@ -61,3 +61,21 @@ describe('GET /api/lol/patch', () => {
         expect(res.status).toBe(404);
     });
 });
+
+describe('GET /api/lol/patch/previous', () => {
+    it('파일이 없으면 { updatedAt: null, patch: null }', async () => {
+        const res = await request(createApp(testEnv())).get('/api/lol/patch/previous');
+        expect(res.status).toBe(200);
+        expect(res.body).toEqual({ updatedAt: null, patch: null });
+    });
+
+    it('lol-patch-previous.json이 있으면 그대로 돌려주고 현재 경로는 영향 없다', async () => {
+        const env = testEnv();
+        writeData('lol-patch-previous', PATCH, env.paths.data);
+        const app = createApp(env);
+        const res = await request(app).get('/api/lol/patch/previous');
+        expect(res.body).toEqual(PATCH);
+        expect(res.headers['cache-control']).toBe(`public, max-age=${env.api.cacheMaxAgeSec}`);
+        expect((await request(app).get('/api/lol/patch')).body).toEqual({ updatedAt: null, patch: null });
+    });
+});

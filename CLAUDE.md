@@ -34,7 +34,7 @@
 - 설정은 모두 `src/config/*.json` + 실행 인자 `--runtime`/`--runtime-base`(`.env`·환경 변수 없음). 키가 빠지거나 모르는 키가 있으면 시작하지 않습니다.
 - 웹 서버는 **GET 전용**이고 `src/data/*.json`만 읽습니다. 스케줄러가 수집해 파일로만 씁니다(임시 파일 + rename, 프로세스 간 잠금 `src/data/.scheduler.lock`). **수집에 실패하면 덮어쓰지 않습니다.** 원문 URL·출처를 보존합니다.
 - 작업: `lol-patch`(Riot 한국어 패치노트 → 코드 파싱 + 숫자 방향 규칙 → Claude Sonnet이 전체 검사·애매한 판정·한 줄 요약, 패치당 1회), `maple-sunday`(넥슨 Open API `notice-event`, 키 필요).
-- API: `GET /api/lol/patch`, `GET /api/maple/sunday`, `GET /api/status`.
+- API: `GET /api/lol/patch`, `GET /api/lol/patch/previous`(직전 패치 하나), `GET /api/maple/sunday`, `GET /api/status`.
 - 웹: 카드 둘(LoL — 상향 ▲ 초록 / 하향 ▼ 빨강 / 조정 ● 중립, 칩을 누르면 요약 + 원문 변경 줄; 메이플), 하단 Riot 비공식 고지·넥슨 데이터 출처.
 
 ## Claude 구독 사용량

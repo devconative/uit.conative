@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { ChampionChange, LolChangeEntry } from '@interfaces';
-import { useIconUrl, useLolPatch, type IconKind } from '../../api';
+import { useIconUrl, useLolPatch, useLolPatchPrevious, type IconKind } from '../../api';
 import { Card, CardMessage } from '../../components/Card';
 import { Freshness } from '../../components/Freshness';
 import { formatMonthDay } from '../../format';
@@ -73,6 +73,8 @@ function ChangeGroups({ kind, entries }: { kind: IconKind; entries: LolChangeEnt
 
 export function LolPatch() {
     const result = useLolPatch();
+    const previousResult = useLolPatchPrevious();
+    const [showPrevious, setShowPrevious] = useState(false);
 
     if (result.state === 'loading')
         return (
@@ -86,8 +88,12 @@ export function LolPatch() {
                 <CardMessage>불러오지 못했어요</CardMessage>
             </Card>
         );
-    const { patch, updatedAt } = result.data;
-    const freshness = <Freshness job={JOB} updatedAt={updatedAt} />;
+    const { updatedAt } = result.data;
+    const previous = previousResult.state === 'ready' ? previousResult.data.patch : null;
+    const viewingPrevious = showPrevious && previous !== null;
+    const patch = viewingPrevious ? previous : result.data.patch;
+    // 신선도 줄은 수집 작업(최신 패치)의 상태라서 이전 패치를 보는 동안에는 숨긴다.
+    const freshness = viewingPrevious ? undefined : <Freshness job={JOB} updatedAt={updatedAt} />;
     if (patch === null)
         return (
             <Card title="LoL 패치" freshness={freshness}>
@@ -97,15 +103,22 @@ export function LolPatch() {
 
     return (
         <Card title={`LoL ${patch.version} · ${formatMonthDay(patch.publishedAt)}`} freshness={freshness}>
-            <ChangeGroups kind="champion" entries={patch.champions} />
-            {patch.items !== undefined && patch.items.length > 0 && (
-                <section aria-labelledby="lol-items-title">
-                    <h3 id="lol-items-title" className={styles.sectionTitle}>
-                        아이템
-                    </h3>
-                    <ChangeGroups kind="item" entries={patch.items} />
-                </section>
+            {previous !== null && (
+                <button type="button" className={styles.toggle} onClick={() => setShowPrevious(!viewingPrevious)}>
+                    {viewingPrevious ? `최신 패치 (${result.data.patch.version})` : `이전 패치 (${previous.version})`}
+                </button>
             )}
+            <div key={patch.version}>
+                <ChangeGroups kind="champion" entries={patch.champions} />
+                {patch.items !== undefined && patch.items.length > 0 && (
+                    <section aria-labelledby="lol-items-title">
+                        <h3 id="lol-items-title" className={styles.sectionTitle}>
+                            아이템
+                        </h3>
+                        <ChangeGroups kind="item" entries={patch.items} />
+                    </section>
+                )}
+            </div>
             <a className={styles.source} href={patch.url} target="_blank" rel="noreferrer">
                 원문 패치노트 보기
             </a>

@@ -243,6 +243,57 @@ describe('lol-patch 작업', () => {
         expect(calls.claude).toHaveLength(1);
     });
 
+    describe('이전 패치 보관', () => {
+        const old = (version: string): string =>
+            JSON.stringify({ updatedAt: '2026-11-01T00:00:00.000Z', patch: { version, title: 't', url: 'u', publishedAt: 'p', champions: [] } });
+        const read = (name: string): string => readFileSync(join(dir, name), 'utf8');
+
+        it('새 버전이면 기존 현재 파일을 이전 파일로 옮기고 새 것을 현재로 쓴다', async () => {
+            writeFileSync(join(dir, 'lol-patch.json'), old('26.22'));
+            await runLolPatch(deps(agree()));
+            expect(JSON.parse(read('lol-patch-previous.json'))).toEqual(JSON.parse(old('26.22')));
+            expect(stored().patch.version).toBe('26.23');
+        });
+
+        it('현재 파일이 없으면(재처리) 이전 파일을 건드리지 않는다', async () => {
+            writeFileSync(join(dir, 'lol-patch-previous.json'), old('26.21'));
+            await runLolPatch(deps(agree()));
+            expect(read('lol-patch-previous.json')).toBe(old('26.21'));
+            expect(stored().patch.version).toBe('26.23');
+        });
+
+        it('현재 파일이 없고 이전 파일도 없으면 이전 파일을 만들지 않는다', async () => {
+            await runLolPatch(deps(agree()));
+            expect(existsSync(join(dir, 'lol-patch-previous.json'))).toBe(false);
+        });
+
+        it('같은 버전이면 둘 다 그대로', async () => {
+            writeFileSync(join(dir, 'lol-patch.json'), old('26.23'));
+            writeFileSync(join(dir, 'lol-patch-previous.json'), old('26.22'));
+            await runLolPatch(deps(agree()));
+            expect(read('lol-patch.json')).toBe(old('26.23'));
+            expect(read('lol-patch-previous.json')).toBe(old('26.22'));
+            expect(calls.claude).toHaveLength(0);
+        });
+
+        it.each([
+            ['검증 거부', (): Partial<LolPatchDeps> => ({ claude: () => Promise.reject(new Error('Claude 응답이 검증을 통과하지 못했습니다')) })],
+            [
+                '챔피언 0명',
+                (): Partial<LolPatchDeps> => ({
+                    fetchText: (url) =>
+                        Promise.resolve(url === LIST_URL ? fixture('list.html') : fixture('patch-26-23.html').replace(/patch-change-block/g, 'x-block'))
+                })
+            ]
+        ])('실패(%s)하면 현재·이전 파일 모두 그대로', async (_name, extra) => {
+            writeFileSync(join(dir, 'lol-patch.json'), old('26.22'));
+            writeFileSync(join(dir, 'lol-patch-previous.json'), old('26.21'));
+            await expect(runLolPatch(deps(agree(), extra()))).rejects.toThrow();
+            expect(read('lol-patch.json')).toBe(old('26.22'));
+            expect(read('lol-patch-previous.json')).toBe(old('26.21'));
+        });
+    });
+
     describe('Claude 시도 상한', () => {
         const MAX = config.maxClaudeAttemptsPerVersion;
         const attemptsFile = (): LolPatchAttempts => JSON.parse(readFileSync(join(dir, 'lol-patch-attempts.json'), 'utf8')) as LolPatchAttempts;

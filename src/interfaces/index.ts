@@ -14,7 +14,7 @@ export interface LoadEnvOptions {
     runtimeBase?: string;
 }
 
-export type DataName = 'lol-patch' | 'lol-patch-attempts' | 'maple-sunday' | 'status';
+export type DataName = 'lol-patch' | 'lol-patch-previous' | 'lol-patch-attempts' | 'maple-sunday' | 'status';
 
 export interface JobStatus {
     lastRunAt: string;

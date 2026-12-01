@@ -60,7 +60,8 @@ export function pickLatestPatch(list: PatchListItem[], pattern: string): PatchLi
 export async function runLolPatch(deps: LolPatchDeps): Promise<void> {
     const item = pickLatestPatch(parsePatchList(await deps.fetchText(deps.config.patchListUrl)), deps.config.patchUrlPattern);
     const article = parsePatchArticle(await deps.fetchText(item.url));
-    if (readData<LolPatchData>('lol-patch', deps.dataDir)?.patch.version === article.version) return;
+    const current = readData<LolPatchData>('lol-patch', deps.dataDir);
+    if (current?.patch.version === article.version) return;
     if (article.champions.length === 0) throw new Error(`패치 ${article.version}에서 챔피언을 찾지 못했습니다(페이지 구조 변경?)`);
 
     const verdictsOf = (raws: RawChampion[]): Map<string, ChampionChange | null> =>
@@ -120,6 +121,8 @@ export async function runLolPatch(deps: LolPatchDeps): Promise<void> {
         updatedAt: deps.now().toISOString(),
         patch: { version: article.version, title: article.title, url: item.url, publishedAt: article.publishedAt, champions, items }
     };
+    // 현재 파일이 있을 때만(재처리로 지운 뒤에는 이전 파일을 그대로 둔다) 먼저 이전 자리로 옮긴다.
+    if (current !== null) writeData('lol-patch-previous', current, deps.dataDir);
     writeData('lol-patch', data, deps.dataDir);
     deps.log(`[lol-patch] ${article.version} 저장: 챔피언 ${champions.length}명, 아이템 ${items.length}개`);
 }
