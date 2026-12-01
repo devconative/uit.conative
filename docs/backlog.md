@@ -12,14 +12,14 @@
 
 - **무엇을**: 운영자 맥에서 `claude setup-token`(구독용 장기 OAuth 토큰을 발급하는 Claude Code 명령)을 실행하고, `src/config/token-info.example.json`을 복사해 `src/config/token-info.json`을 만든 뒤 키 `claudeCodeOauthToken`에 토큰을 넣습니다. 권한은 600.
 - **명령**: `claude setup-token` → `cp src/config/token-info.example.json src/config/token-info.json && chmod 600 src/config/token-info.json` → 편집기로 값 입력
-- **확인 방법**(4번에서 `web`이 뜬 뒤, 값은 출력하지 않음): `docker compose exec web node -e "const fs=require('fs');for(const f of ['token-info','nexon-info'])fs.accessSync('config/'+f+'.json',fs.constants.R_OK);console.log('ok')"` → `ok`
-- **안 될 때**: 컨테이너는 uid 1000(`node`)으로 돌므로 리눅스 호스트에서는 파일 소유자도 맞아야 읽힙니다(Docker Desktop for Mac은 보통 가려 주지만 미검증). `chown`으로 소유자를 맞추거나 `UIT_USER="<호스트 uid>:<gid>"`를 운영 스크립트가 넘기고, `UIT_DATA_VOLUME`을 호스트 경로로 쓴다면 그 폴더도 그 사용자가 쓸 수 있어야 합니다. `nexon-info.json`을 아직 만들지 않았다면(2번 건너뜀) 확인 명령의 `'nexon-info'`는 실패하니 목록에서 빼고 `token-info`만 확인하세요.
+- **확인 방법**(호스트에서, 값은 출력하지 않음): `ls -l src/config/token-info.json` → 권한 `-rw-------`, 소유자가 본인. 컨테이너 안에서 읽히는지는 4번(`web` 기동 뒤)에서 확인합니다. **스케줄러(6번)를 띄우기 전에** 토큰 파일을 먼저 두세요(없으면 6번에서 시도 횟수만 소모됨).
+- **안 될 때**: 컨테이너는 uid 1000(`node`)으로 돌므로 리눅스 호스트에서는 파일 소유자도 맞아야 읽힙니다(Docker Desktop for Mac은 보통 가려 주지만 미검증). `chown`으로 소유자를 맞추거나 `UIT_USER="<호스트 uid>:<gid>"`를 운영 스크립트가 넘기고, `UIT_DATA_VOLUME`을 호스트 경로로 쓴다면 그 폴더도 그 사용자가 쓸 수 있어야 합니다.
 
 ### 2. 넥슨 Open API 키 (선택)
 
 - **무엇을**: 키가 없어도 나머지는 정상이고 메이플 카드만 실패 상태("넥슨 API 키 없음")로 남습니다. 키를 받으려면 https://openapi.nexon.com 에 로그인 → 애플리케이션 등록 → 키 발급 → `src/config/nexon-info.example.json`을 복사해 `src/config/nexon-info.json`의 `apiKey`에 넣습니다(권한 600).
 - **명령**: `cp src/config/nexon-info.example.json src/config/nexon-info.json && chmod 600 src/config/nexon-info.json`
-- **확인 방법**: 키를 넣고 스케줄러를 다시 띄운 뒤(`docker compose up -d --force-recreate scheduler`) `curl -s 127.0.0.1:8070/api/status`의 `maple-sunday`에 `lastSuccessAt`이 찍힘. 키가 생기면 Claude Code에 "넥슨 실제 응답으로 픽스처·필드 확인"이라고 맡기세요(키를 출력하지 않고 API를 한 번 불러 `src/test/fixtures/maple/`을 실제 응답으로 바꾸고, 필드·본문 HTML 모양이 다르면 코드를 고칩니다).
+- **확인 방법**: 키를 넣고 스케줄러를 다시 띄운 뒤(`docker compose up -d --force-recreate scheduler`; 다시 뜨면 작업이 한 번 돌아 Claude를 부를 수 있음) `curl -s 127.0.0.1:8070/api/status`의 `maple-sunday`에 `lastSuccessAt`이 찍힘. 키가 생기면 Claude Code에 "넥슨 실제 응답으로 픽스처·필드 확인"이라고 맡기세요(키를 출력하지 않고 API를 한 번 불러 `src/test/fixtures/maple/`을 실제 응답으로 바꾸고, 필드·본문 HTML 모양이 다르면 코드를 고칩니다).
 - **안 될 때**: 401·403이면 키·애플리케이션 승인 상태를 확인하고, `maple-sunday`의 `lastError`는 `/api/status`에서 봅니다.
 
 ### 3. 운영 스크립트에 앱 등록
@@ -41,7 +41,8 @@
 
 - **명령**: `docker compose build` → `docker compose up -d web` → `curl -s 127.0.0.1:8070/api/status`
 - **확인 방법**: `{"jobs":{}}`가 나오고, 브라우저에서 http://127.0.0.1:8070 을 열면 카드 둘이 빈 안내 문구("아직 패치 정보가 없어요" 등)를 보입니다. `docker compose ps`에서 `web`이 healthy.
-- **안 될 때**: `docker compose logs web`. "index.html이 없다"는 프론트가 빌드되지 않은 것(`docker compose build`를 다시), 설정 키 누락·모르는 키는 시작 거부 메시지에 키 이름이 나옵니다. 이미지가 x64 맥에서 안 빌드되면 아래 "Claude Code에 맡길 수 있는 것"을 보세요.
+- **읽기 권한 확인**(`web`이 뜬 뒤, 값은 출력하지 않음; token-info는 항상, nexon-info는 파일이 있을 때만): `docker compose exec web node -e "const fs=require('fs');for(const f of ['token-info','nexon-info'])if(f==='token-info'||fs.existsSync('config/'+f+'.json'))fs.accessSync('config/'+f+'.json',fs.constants.R_OK);console.log('ok')"` → `ok`
+- **안 될 때**: 권한 확인이 실패하면 컨테이너는 uid 1000(`node`)으로 돌므로 리눅스 호스트에서는 파일 소유자도 맞아야 읽힙니다(Docker Desktop for Mac은 보통 가려 주지만 미검증). `chown`으로 소유자를 맞추거나 `UIT_USER="<호스트 uid>:<gid>"`를 운영 스크립트가 넘기고, `UIT_DATA_VOLUME`을 호스트 경로로 쓴다면 그 폴더도 그 사용자가 쓸 수 있어야 합니다. 그 밖에는 `docker compose logs web`. "index.html이 없다"는 프론트가 빌드되지 않은 것(`docker compose build`를 다시), 설정 키 누락·모르는 키는 시작 거부 메시지에 키 이름이 나옵니다. 이미지가 x64 맥에서 안 빌드되면 아래 "Claude Code에 맡길 수 있는 것"을 보세요.
 
 ### 5. Cloudflare Tunnel
 
@@ -52,15 +53,15 @@
 ### 6. 스케줄러 기동
 
 - **무엇을**: 스케줄러는 뜨자마자 작업(`lol-patch`·`maple-sunday`)을 한 번씩 돌립니다. 현재 LoL 패치를 처음 보므로 **Claude를 한 번 부릅니다**(구독 사용량).
-- **명령**: `docker compose up -d scheduler` → `docker compose logs -f scheduler`(`[lol-patch] 26.xx 저장: 챔피언 N명`) → `curl -s 127.0.0.1:8070/api/status`
+- **명령**: `docker compose up -d scheduler` → `docker compose logs --tail 50 scheduler`(`[lol-patch] 26.xx 저장: 챔피언 N명`) → `curl -s 127.0.0.1:8070/api/status`
 - **확인 방법**: `lol-patch`에 `lastSuccessAt`이 찍히고 웹 LoL 카드에 챔피언 칩이 보입니다. 넥슨 키가 없으면 `maple-sunday`만 `lastErrorAt`(키 없음)이고 정상입니다.
-- **안 될 때**: "토큰이 없습니다"면 1번(`token-info.json`), CLI·검증 실패면 `lastError`를 봅니다. 같은 패치에서 Claude를 연달아 `maxClaudeAttemptsPerVersion`(기본 3)번 실패하면 "Claude 시도 상한 — 수동 재처리 필요"로 멈추니 원인을 고친 뒤 7번의 재처리 절차를 씁니다.
+- **안 될 때**: "토큰이 없습니다"면 1번(`token-info.json`), CLI·검증 실패면 `lastError`를 봅니다. 같은 패치에서 Claude를 연달아 `maxClaudeAttemptsPerVersion`(기본 3)번 실패하면 "Claude 시도 상한 — 수동 재처리 필요"로 멈추니 원인을 고친 뒤 7번의 재처리 절차를 씁니다. **토큰이 없거나 틀려서 실패한 것도 시도 횟수를 소모합니다**(호출 전에 센다). 토큰을 고친 뒤에는 `data/lol-patch-attempts.json`을 지우고(7번 절차) 다시 실행하세요.
 
 ### 7. 첫 LoL 판정 대조
 
 - **무엇을**: 웹 LoL 카드에서 챔피언마다 상향/하향/조정을 원문 패치노트(칩을 누르면 나오는 원문 링크)와 대조합니다.
 - **확인 방법**: 상향·하향·조정이 원문 변경 줄의 방향과 맞으면 통과.
-- **틀렸을 때**: 운영 데이터 볼륨의 `data/lol-patch.json`과 `data/lol-patch-attempts.json`을 지우고(볼륨 이름이면 `docker compose exec scheduler sh -c "rm -f data/lol-patch.json data/lol-patch-attempts.json"`, 호스트 경로면 그 폴더에서 직접) `docker compose exec scheduler node dist/bin/scheduler.js run lol-patch`(Claude를 한 번 부름, 그때까지 LoL 카드는 빈 안내). 프롬프트·규칙을 고쳤다면 **먼저 배포한 뒤에** 합니다. 어떤 챔피언이 어떻게 틀렸는지 Claude Code에 알려 주면 규칙·프롬프트를 개선합니다. 상한을 더 올리려면 `src/config/lol.json`의 `maxClaudeAttemptsPerVersion`.
+- **틀렸을 때**: 운영 데이터 볼륨의 `data/lol-patch.json`과 `data/lol-patch-attempts.json`을 지우고(볼륨 이름이면 `docker compose exec scheduler sh -c "rm -f data/lol-patch.json data/lol-patch-attempts.json"`, 호스트 경로면 그 폴더에서 직접) `docker compose exec scheduler node dist/bin/scheduler.js run lol-patch`(Claude를 한 번 부름, 그때까지 LoL 카드는 빈 안내; 스케줄러가 떠 있는 중에 실행해도 안전합니다 — 잠금이 순서대로 실행시킴). 프롬프트·규칙을 고쳤다면 **먼저 배포한 뒤에** 합니다. 어떤 챔피언이 어떻게 틀렸는지 Claude Code에 알려 주면 규칙·프롬프트를 개선합니다. 상한을 더 올리려면 `src/config/lol.json`의 `maxClaudeAttemptsPerVersion`.
 
 ### 8. `main` 병합 요청
 
