@@ -6,9 +6,12 @@ import { getEnv, isObject, readJson, validate, type Shape } from '../../env';
 
 const CLAUDE_FILE = 'config/claude.json';
 const TASK_SHAPE: Shape = { model: 'string' };
-const CLAUDE_SHAPE: Shape = { args: 'string[]', tasks: { 'lol-patch': TASK_SHAPE, 'maple-sunday': TASK_SHAPE } };
+const CLAUDE_SHAPE: Shape = {
+    args: 'string[]',
+    logChars: { stderr: 'number', cliError: 'number' },
+    tasks: { 'lol-patch': TASK_SHAPE, 'maple-sunday': TASK_SHAPE }
+};
 const FENCE = /^```(?:json)?\s*\n([\s\S]*?)\n```$/;
-const STDERR_LOG_CHARS = 500;
 
 export function loadClaudeConfig(file: string = CLAUDE_FILE): ClaudeConfig {
     const config = readJson(file);
@@ -16,7 +19,7 @@ export function loadClaudeConfig(file: string = CLAUDE_FILE): ClaudeConfig {
     return config as unknown as ClaudeConfig;
 }
 
-function run(env: Env, args: string[], prompt: string, token: string): Promise<string> {
+function run(env: Env, config: ClaudeConfig, args: string[], prompt: string, token: string): Promise<string> {
     return new Promise((resolvePromise, reject) => {
         const child = execFile(
             env.ai.claudeBin,
@@ -25,7 +28,7 @@ function run(env: Env, args: string[], prompt: string, token: string): Promise<s
             { env: { ...process.env, CLAUDE_CODE_OAUTH_TOKEN: token }, timeout: env.ai.timeoutMs },
             (error, stdout, stderr) => {
                 if (error) {
-                    if (stderr) console.error(`[claude] stderr: ${String(stderr).slice(0, STDERR_LOG_CHARS)}`);
+                    if (stderr) console.error(`[claude] stderr: ${String(stderr).slice(0, config.logChars.stderr)}`);
                     reject(
                         new Error(
                             `claude CLI 실패: ${error.killed ? `${env.ai.timeoutMs}ms timeout` : 'code' in error ? `종료 코드 ${String(error.code)}` : '실행 오류'}`
@@ -36,6 +39,8 @@ function run(env: Env, args: string[], prompt: string, token: string): Promise<s
                 }
             }
         );
+        // CLI가 일찍 끝나면 stdin 쓰기가 EPIPE를 낸다. 실패는 위 콜백이 알리므로 여기서는 삼킨다(안 그러면 프로세스가 죽음).
+        child.stdin?.on('error', () => undefined);
         child.stdin?.end(prompt);
     });
 }
@@ -56,7 +61,7 @@ export async function runClaudeJson<T>(
     if (token === null) throw new Error('Claude 토큰이 없습니다(token-info.json)');
 
     const promptFile = readFileSync(resolve(process.cwd(), env.paths.prompts, `${task}.md`), 'utf8');
-    const stdout = await run(env, [...config.args, '--model', config.tasks[task].model], `${promptFile}\n\n${userPrompt}`, token);
+    const stdout = await run(env, config, [...config.args, '--model', config.tasks[task].model], `${promptFile}\n\n${userPrompt}`, token);
 
     let outer: unknown;
     try {
@@ -65,7 +70,11 @@ export async function runClaudeJson<T>(
         throw new Error('claude CLI 출력이 JSON이 아닙니다');
     }
     if (!isObject(outer) || typeof outer.result !== 'string') throw new Error('claude CLI 출력에 result가 없습니다');
-    if (outer.is_error === true) throw new Error(`claude CLI 오류: ${outer.result.slice(0, 200)}`);
+    if (outer.is_error === true) {
+        // CLI 문구는 /api/status로 공개되는 오류 메시지에 넣지 않고 로그에만 남긴다.
+        console.error(`[claude] CLI 오류: ${outer.result.slice(0, config.logChars.cliError)}`);
+        throw new Error('claude CLI가 오류를 돌려줬습니다');
+    }
 
     const text = outer.result.trim();
     let value: unknown;

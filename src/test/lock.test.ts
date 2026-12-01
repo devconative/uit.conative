@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -48,12 +48,41 @@ describe('withLock', () => {
         expect(existsSync(join(dir, '.scheduler.lock'))).toBe(false);
     });
 
-    it('죽은 pid의 잠금은 회수한다', async () => {
+    const lockFile = (dir: string): string => join(dir, '.scheduler.lock');
+    const age = (file: string, ms: number): void => utimesSync(file, new Date(Date.now() - ms), new Date(Date.now() - ms));
+    const stale = { ...fast, heartbeatMs: 20, staleMs: 200 };
+
+    it('mtime이 오래된 잠금은 pid가 이 프로세스여도 회수한다', async () => {
         const dir = tempDir();
-        await withLock(async () => undefined, { dir, ...fast });
-        const child = spawnSync(process.execPath, ['-e', '']);
-        writeFileSync(join(dir, '.scheduler.lock'), JSON.stringify({ pid: child.pid, at: new Date().toISOString() }));
-        expect(await withLock(async () => 'ok', { dir, ...fast })).toBe('ok');
+        await withLock(async () => undefined, { dir, ...stale });
+        writeFileSync(lockFile(dir), JSON.stringify({ pid: process.pid, hostname: 'x', at: 'old' }));
+        age(lockFile(dir), 5000);
+        expect(await withLock(async () => 'ok', { dir, ...stale })).toBe('ok');
+    });
+
+    it('깨졌거나 빈 잠금 파일도 오래됐으면 회수한다', async () => {
+        const dir = tempDir();
+        await withLock(async () => undefined, { dir, ...stale });
+        writeFileSync(lockFile(dir), '');
+        age(lockFile(dir), 5000);
+        expect(await withLock(async () => 'ok', { dir, ...stale })).toBe('ok');
+    });
+
+    it('신선한 잠금은 pid가 없는 프로세스여도 회수하지 않는다', async () => {
+        const dir = tempDir();
+        await withLock(async () => undefined, { dir, ...stale });
+        const dead = spawnSync(process.execPath, ['-e', '']).pid;
+        writeFileSync(lockFile(dir), JSON.stringify({ pid: dead, hostname: 'x', at: 'now' }));
+        await expect(withLock(async () => undefined, { dir, retryMs: 10, maxWaitMs: 60, heartbeatMs: 20, staleMs: 5000 })).rejects.toThrow(/잠금/);
+        expect(existsSync(lockFile(dir))).toBe(true);
+    });
+
+    it('heartbeat가 오래 걸리는 작업의 잠금을 신선하게 유지한다', async () => {
+        const dir = tempDir();
+        const holder = withLock(() => sleep(500), { dir, ...stale });
+        await sleep(20);
+        await expect(withLock(async () => undefined, { dir, retryMs: 10, maxWaitMs: 350, heartbeatMs: 20, staleMs: 200 })).rejects.toThrow(/잠금/);
+        await holder;
     });
 
     it('살아 있는 잠금이 maxWaitMs를 넘기면 던진다', async () => {

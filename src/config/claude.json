@@ -1,5 +1,6 @@
 {
     "args": ["-p", "--output-format", "json", "--tools", "", "--no-session-persistence", "--disable-slash-commands"],
+    "logChars": { "stderr": 500, "cliError": 200 },
     "tasks": {
         "lol-patch": { "model": "sonnet" },
         "maple-sunday": { "model": "sonnet" }

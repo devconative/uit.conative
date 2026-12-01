@@ -45,6 +45,8 @@
 | `timeZone`           | 스케줄러 로그 시각의 시간대(`Asia/Seoul`)                                                                     |
 | `lock.retryMs`       | 잠금을 못 얻었을 때 다시 시도하는 간격(ms)                                                                    |
 | `lock.maxWaitMs`     | 잠금을 기다리는 최대 시간(ms). 넘기면 그 실행은 실패                                                          |
+| `lock.heartbeatMs`   | 잠금을 쥔 동안 잠금 파일 mtime을 갱신하는 간격(ms)                                                            |
+| `lock.staleMs`       | mtime이 이보다 오래된 잠금은 주인이 죽은 것으로 보고 회수(ms). `heartbeatMs`보다 커야 함                      |
 | `jobs[].name`        | 작업 이름(`status.json` 키, 로그 `[이름]`, `run <이름>`)                                                      |
 | `jobs[].module`      | 작업 등록표(`modules/collector/jobs/index.ts`의 `JOB_MODULES`) 키. 등록되지 않았으면 스케줄러가 시작하지 않음 |
 | `jobs[].intervalMin` | 실행 주기(분). 시작할 때 한 번 바로 돌고 이후 이 간격으로                                                     |
@@ -53,9 +55,10 @@
 
 ## `claude.json` (Claude CLI 호출)
 
-| 키                   | 뜻                                                                           |
-| -------------------- | ---------------------------------------------------------------------------- |
-| `args`               | `claude` CLI 공통 인자(비대화형 `-p`, JSON 출력, 도구 없음, 세션 저장 안 함) |
-| `tasks.<작업>.model` | 작업별 모델(`--model`로 뒤에 붙음). 작업은 `lol-patch`·`maple-sunday`        |
+| 키                                    | 뜻                                                                                             |
+| ------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `args`                                | `claude` CLI 공통 인자(비대화형 `-p`, JSON 출력, 도구 없음, 세션 저장 안 함)                   |
+| `logChars.stderr`·`logChars.cliError` | CLI stderr·`is_error` 문구를 로그에 남길 최대 글자 수(오류 메시지·`status.json`에는 넣지 않음) |
+| `tasks.<작업>.model`                  | 작업별 모델(`--model`로 뒤에 붙음). 작업은 `lol-patch`·`maple-sunday`                          |
 
 프롬프트는 `paths.prompts/<작업>.md`(`config/prompts/`)이고, 그 내용 + 요청 본문을 stdin으로 CLI에 보냅니다(Task 4·5에서 파일을 만듭니다).

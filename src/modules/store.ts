@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import type { DataName } from '../interfaces';
 import { getEnv } from './env';
@@ -15,6 +15,7 @@ export function readData<T>(name: DataName, dir: string = getEnv().paths.data): 
 
 /** 같은 폴더의 임시 파일에 쓴 뒤 rename으로 교체한다(읽는 쪽이 반쯤 쓴 파일을 보지 않음). */
 export function writeData<T>(name: DataName, value: T, dir: string = getEnv().paths.data): void {
+    mkdirSync(resolve(process.cwd(), dir), { recursive: true });
     const file = dataFile(name, dir);
     const temp = `${file}.${process.pid}.tmp`;
     writeFileSync(temp, JSON.stringify(value, null, 2));

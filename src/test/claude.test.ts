@@ -18,7 +18,7 @@ function respond(stdout: string, error: Error | null = null): void {
     mockedExec.mockImplementation((...args: unknown[]) => {
         const callback = args[args.length - 1] as Callback;
         queueMicrotask(() => callback(error, stdout, ''));
-        return { stdin: { end: stdinEnd } };
+        return { stdin: { end: stdinEnd, on: vi.fn() } };
     });
 }
 
@@ -91,11 +91,14 @@ describe('runClaudeJson', () => {
         await expect(runClaudeJson('lol-patch', '요청', isA, { env })).rejects.toThrow(/검증/);
     });
 
-    it('is_error면 던지고 토큰이 메시지에 없다', async () => {
+    it('is_error면 일반 메시지로 던지고 CLI 문구는 stderr 로그에만 남긴다', async () => {
+        const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
         respond(JSON.stringify({ is_error: true, result: 'Credit balance is too low' }));
         const error = await runClaudeJson('lol-patch', '요청', isA, { env }).catch((e: Error) => e);
-        expect((error as Error).message).toMatch(/Credit/);
+        expect((error as Error).message).not.toMatch(/Credit/);
         expect((error as Error).message).not.toContain(TOKEN);
+        expect(log).toHaveBeenCalledWith(expect.stringContaining('Credit balance'));
+        log.mockRestore();
     });
 
     it('CLI가 실패하면(종료 코드·timeout) 던진다', async () => {

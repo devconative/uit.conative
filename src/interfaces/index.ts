@@ -36,11 +36,12 @@ export interface JobDef {
 
 export interface ScheduleConfig {
     timeZone: string;
-    lock: { retryMs: number; maxWaitMs: number };
+    lock: { retryMs: number; maxWaitMs: number; heartbeatMs: number; staleMs: number };
     jobs: JobDef[];
 }
 
 export interface ClaudeConfig {
     args: string[];
+    logChars: { stderr: number; cliError: number };
     tasks: Record<JobModuleName, { model: string }>;
 }

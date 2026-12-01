@@ -1,4 +1,4 @@
-import { withLock } from '../modules/scheduler/lock';
+import { releaseHeldLock, withLock } from '../modules/scheduler/lock';
 import { loadSchedule } from '../modules/scheduler/config';
 import { Scheduler, errorMessage, logJob } from '../modules/scheduler';
 import { JOB_MODULES } from '../modules/collector/jobs';
@@ -44,5 +44,14 @@ if (command === 'run') {
         process.exit(1);
     });
 } else {
-    new Scheduler({ jobs: schedule.jobs, run: runJob, ...clock }).start();
+    const scheduler = new Scheduler({ jobs: schedule.jobs, run: runJob, ...clock });
+    scheduler.start();
+    // docker stop(SIGTERM)·Ctrl+C: 타이머를 멈추고 쥐고 있던 잠금을 풀어 다음 실행이 기다리지 않게 한다.
+    for (const signal of ['SIGTERM', 'SIGINT'] as const) {
+        process.on(signal, () => {
+            scheduler.stop();
+            releaseHeldLock();
+            process.exit(0);
+        });
+    }
 }
