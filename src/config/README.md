@@ -72,7 +72,8 @@
 | `ambiguousWords`              | 변경 줄의 라벨이나 이전·이후 값에 이 말이 들어 있으면(`50% 감소 ⇒ 45% 감소`처럼 숫자가 클수록 효과가 약해지는 줄) 숫자 비교로 방향을 정하지 않고 판정 불가(null)로 둠 → 챔피언 규칙 판정도 비고 Claude가 줄을 읽고 판정                    |
 | `patchListUrl`                | 공식 한국어 패치노트 목록 페이지                                                                                                                                                                                                           |
 | `patchUrlPattern`             | 목록에서 롤 패치 글을 고르는 정규식(JSON 문자열이라 `\\d`처럼 백슬래시 두 개). 글 URL **경로**에 맞는 첫(최신) 항목을 씀                                                                                                                   |
-| `ddragonBaseUrl`              | Data Dragon 기준 URL(끝 `/` 없음). 최신 버전 `ko_KR/champion.json`으로 챔피언 `key`를 붙임                                                                                                                                                 |
+| `ddragonBaseUrl`              | Data Dragon 기준 URL(끝 `/` 없음). 최신 버전 `ko_KR/champion.json`·`item.json`으로 챔피언·아이템 `key`를 붙임                                                                                                                              |
+| `ddragonItemMapId`            | `item.json`의 `maps` 키 중 소환사의 협곡 번호(`"11"`). 같은 이름의 아이템이 아레나 등 다른 id로도 있어, 이 맵에서 쓰이는 것만 아이콘으로 맞춤                                                                                              |
 | `maxClaudeAttemptsPerVersion` | 같은 패치 버전에서 Claude를 부를 수 있는 최대 횟수(기본 3, 검증·CLI 실패 포함). 시도는 `data/lol-patch-attempts.json`에 기록되고, 넘으면 `Claude 시도 상한(N회) — 수동 재처리 필요`로 실패(Claude 호출 없음). 재처리는 `docs/reference.md` |
 
 키가 빠지거나 모르는 키가 있으면 시작하지 않습니다. `ambiguousWords` 현재 값: `감소`, `증가`, `조합식`(아이템 `아이템 조합식` 줄은 재료까지 바뀌어 총액을 알 수 없으니 판정 불가). `lowerIsBetter` 현재 값: `재사용 대기시간`, `소모량`, `마나 소모`, `기력 소모`, `체력 소모`, `시전 시간`, `지연`, `가격`(아이템 `가격`·`총가격` 줄: 가격이 오르면 하향). `골드`는 처치·미니언·시작 골드처럼 오르면 상향인 줄이 있어 넣지 않습니다.

@@ -107,3 +107,10 @@
     clip-path: inset(50%);
     white-space: nowrap;
 }
+
+.sectionTitle {
+    margin: 18px 0 10px;
+    padding-top: 12px;
+    border-top: 1px solid var(--color-border);
+    font-size: 15px;
+}

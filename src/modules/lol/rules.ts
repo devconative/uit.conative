@@ -8,6 +8,7 @@ const LOL_SHAPE: Shape = {
     patchListUrl: 'string',
     patchUrlPattern: 'string',
     ddragonBaseUrl: 'string',
+    ddragonItemMapId: 'string',
     maxClaudeAttemptsPerVersion: 'number'
 };
 

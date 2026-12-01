@@ -8,6 +8,8 @@
 
 명령은 저장소 루트(`compose.yaml`이 있는 곳)에서 실행합니다. 비밀 값은 아래 파일 외에는 어디에도 붙여 넣지 않습니다(채팅·문서·로그·명령 인자 포함).
 
+> **알아 둘 점(2단계 Task 4)**: 이미 저장된 26.23(또는 그 이후 저장본)에는 `items`가 없어 웹이 아이템 묶음을 생략합니다. 아이템은 **다음 패치부터** 생기고, 지금 패치에 바로 넣으려면 "틀렸을 때"의 재처리 절차(저장 파일 삭제 후 `run lol-patch`, Claude 1회)를 쓰세요.
+
 ### 1. Claude 토큰 만들기
 
 - **무엇을**: 운영자 맥에서 `claude setup-token`(구독용 장기 OAuth 토큰을 발급하는 Claude Code 명령)을 실행하고, `src/config/token-info.example.json`을 복사해 `src/config/token-info.json`을 만든 뒤 키 `claudeCodeOauthToken`에 토큰을 넣습니다. 권한은 600.

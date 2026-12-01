@@ -86,16 +86,18 @@ export interface LolConfig extends LolRules {
     patchUrlPattern: string;
     /** Data Dragon 기준 URL(끝 `/` 없음) */
     ddragonBaseUrl: string;
+    /** Data Dragon `item.json`의 `maps` 키 중 소환사의 협곡 번호. 같은 이름의 아이템이 여러 id(아레나 등)로 있어 이 맵에서 쓰이는 것만 아이콘으로 맞춘다 */
+    ddragonItemMapId: string;
     /** 같은 패치 버전에서 Claude를 부를 수 있는 최대 횟수(검증·CLI 실패 포함). 넘으면 수동 재처리 전까지 부르지 않는다 */
     maxClaudeAttemptsPerVersion: number;
 }
 
 export type ChampionChange = ChampionVerdict | 'adjust';
 
-/** `data/lol-patch.json`의 챔피언 한 명. 앱이 읽는 API 계약이라 필드는 더하기만 한다. */
-export interface LolChampion {
+/** `data/lol-patch.json`의 챔피언·아이템 한 항목. 앱이 읽는 API 계약이라 필드는 더하기만 한다. */
+export interface LolChangeEntry {
     name: string;
-    /** Data Dragon 챔피언 id(아이콘 URL용). 못 맞추면 null */
+    /** Data Dragon id(챔피언은 챔피언 id, 아이템은 아이템 번호 문자열. 아이콘 URL용). 못 맞추면 null */
     key: string | null;
     change: ChampionChange;
     decidedBy: 'rule' | 'llm';
@@ -103,6 +105,9 @@ export interface LolChampion {
     context: string;
     changes: { text: string; direction: LineDirection | null }[];
 }
+
+export type LolChampion = LolChangeEntry;
+export type LolItem = LolChangeEntry;
 
 /** `data/lol-patch-attempts.json`. 패치 버전별 Claude 호출 시도 횟수 */
 export interface LolPatchAttempts {
@@ -113,7 +118,15 @@ export interface LolPatchAttempts {
 /** `data/lol-patch.json` */
 export interface LolPatchData {
     updatedAt: string;
-    patch: { version: string; title: string; url: string; publishedAt: string; champions: LolChampion[] };
+    patch: {
+        version: string;
+        title: string;
+        url: string;
+        publishedAt: string;
+        champions: LolChampion[];
+        /** 아이템별 변경. 아이템 지원 전에 저장된 파일에는 없고, 새로 저장하면 항상 있다(아이템이 없으면 `[]`) */
+        items?: LolItem[];
+    };
 }
 
 /** `config/maple.json` */

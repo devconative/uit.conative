@@ -60,8 +60,10 @@ function latestDdragonVersion(): Promise<string> {
     return ddragonVersion;
 }
 
+export type IconKind = 'champion' | 'item';
+
 /** 아이콘 URL. 버전을 못 받으면 null(이름만 보인다). */
-export function useChampionIconUrl(key: string | null): string | null {
+export function useIconUrl(kind: IconKind, key: string | null): string | null {
     const [version, setVersion] = useState<string | null>(null);
     useEffect(() => {
         if (key === null) return;
@@ -74,5 +76,5 @@ export function useChampionIconUrl(key: string | null): string | null {
             cancelled = true;
         };
     }, [key]);
-    return key !== null && version !== null ? `${DDRAGON_BASE_URL}/cdn/${version}/img/champion/${key}.png` : null;
+    return key !== null && version !== null ? `${DDRAGON_BASE_URL}/cdn/${version}/img/${kind}/${key}.png` : null;
 }

@@ -4,10 +4,10 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { ChampionVerdict, LolPatchAttempts, LolPatchData } from '../interfaces';
-import { championKeys } from '../modules/lol/ddragon';
-import { parsePatchList } from '../modules/lol/parse';
+import { ddragonKeys } from '../modules/lol/ddragon';
+import { parsePatchArticle, parsePatchList } from '../modules/lol/parse';
 import { loadLolConfig } from '../modules/lol/rules';
-import { isClaudeOutput, pickLatestPatch, runLolPatch, type ClaudeChange, type ClaudeOutput, type LolPatchDeps } from '../modules/collector/jobs/lol-patch';
+import { isClaudeOutput, pickLatestPatch, runLolPatch, type ClaudeChange, type LolPatchDeps } from '../modules/collector/jobs/lol-patch';
 
 const fixture = (name: string): string => readFileSync(resolve(__dirname, 'fixtures/lol', name), 'utf8');
 const config = loadLolConfig();
@@ -15,6 +15,8 @@ const LIST_URL = config.patchListUrl;
 const ARTICLE_URL = 'https://www.leagueoflegends.com/ko-kr/news/game-updates/league-of-legends-patch-26-23-notes';
 const NOW = new Date('2026-12-01T12:00:00.000Z');
 const NAMES = ['애니', '아지르', '바드', '이즈리얼', '갈리오', '나르', '크산테', '르블랑', '마스터 이', '멜', '신드라', '벨코즈', '바이'];
+const ITEM_NAMES = ['벼락폭풍검'];
+const ITEM_RULE: Record<string, ChampionVerdict | null> = { 벼락폭풍검: 'nerf' };
 const RULE: Record<string, ChampionVerdict | null> = {
     애니: null,
     아지르: 'buff',
@@ -32,6 +34,8 @@ const RULE: Record<string, ChampionVerdict | null> = {
 };
 const DDRAGON_VERSIONS = `${config.ddragonBaseUrl}/api/versions.json`;
 const DDRAGON_CHAMPIONS = `${config.ddragonBaseUrl}/cdn/16.23.1/data/ko_KR/champion.json`;
+const DDRAGON_ITEMS = `${config.ddragonBaseUrl}/cdn/16.23.1/data/ko_KR/item.json`;
+const SR = config.ddragonItemMapId;
 
 interface Calls {
     claude: { prompt: string }[];
@@ -49,8 +53,13 @@ describe('lol-patch 작업', () => {
     afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
     /** 규칙 판정을 그대로 따르고(규칙 null이면 adjust) 요약은 이름으로 만드는 가짜 Claude. 응답은 받은 검증기를 통과해야 한다. */
-    function agree(override: Record<string, ClaudeChange['change']> = {}): unknown {
-        return { champions: NAMES.map((name) => ({ name, change: override[name] ?? RULE[name] ?? 'adjust', summary: `${name} 요약이에요.` })) };
+    function agree(override: Record<string, ClaudeChange['change']> = {}): { champions: ClaudeChange[]; items: ClaudeChange[] } {
+        const decide = (name: string, rule: ChampionVerdict | null | undefined): ClaudeChange => ({
+            name,
+            change: override[name] ?? rule ?? 'adjust',
+            summary: `${name} 요약이에요.`
+        });
+        return { champions: NAMES.map((name) => decide(name, RULE[name])), items: ITEM_NAMES.map((name) => decide(name, ITEM_RULE[name])) };
     }
 
     function deps(response: unknown, extra: Partial<LolPatchDeps> = {}): LolPatchDeps {
@@ -69,6 +78,9 @@ describe('lol-patch 작업', () => {
                 if (url === DDRAGON_CHAMPIONS) {
                     const data = Object.fromEntries(NAMES.map((name, index) => [`Id${index}`, { id: `Id${index}`, name }]));
                     return Promise.resolve({ data } as T);
+                }
+                if (url === DDRAGON_ITEMS) {
+                    return Promise.resolve({ data: { 6699: { name: '벼락폭풍검', maps: { [SR]: true } } } } as T);
                 }
                 return Promise.reject(new Error(`예상 밖 URL ${url}`));
             },
@@ -101,10 +113,18 @@ describe('lol-patch 작업', () => {
         expect(annie?.changes.some((line) => line.direction === null)).toBe(true);
         expect(annie?.context).not.toBe('');
 
+        expect(data.patch.items).toHaveLength(1);
+        expect(data.patch.items?.[0]).toMatchObject({ name: '벼락폭풍검', key: '6699', change: 'nerf', decidedBy: 'rule', summary: '벼락폭풍검 요약이에요.' });
+        expect(Object.keys(data.patch.items?.[0] ?? {}).sort()).toEqual(['change', 'changes', 'context', 'decidedBy', 'key', 'name', 'summary']);
+
         expect(calls.claude).toHaveLength(1);
         const sent = JSON.parse(calls.claude[0]?.prompt ?? '') as {
             champions: { name: string; context: string; changes: string[]; ruleVerdict: ChampionVerdict | null }[];
+            items: { name: string; context: string; changes: string[]; ruleVerdict: ChampionVerdict | null }[];
         };
+        expect(sent.items).toEqual([
+            { name: '벼락폭풍검', context: data.patch.items?.[0]?.context, changes: data.patch.items?.[0]?.changes.map((l) => l.text), ruleVerdict: 'nerf' }
+        ]);
         expect(sent.champions.map((c) => [c.name, c.ruleVerdict])).toEqual(NAMES.map((name) => [name, RULE[name]]));
         const sentAnnie = sent.champions.find((c) => c.name === '애니');
         expect(sentAnnie?.changes).toEqual(annie?.changes.map((line) => line.text));
@@ -125,6 +145,50 @@ describe('lol-patch 작업', () => {
         expect(calls.logs.filter((line) => line.includes('≠'))).toHaveLength(1);
     });
 
+    it('아이템도 같은 규칙으로 decidedBy를 정하고, 불일치 로그는 아이템 접두어가 붙는다', async () => {
+        await runLolPatch(deps(agree({ 벼락폭풍검: 'adjust' })));
+        expect(stored().patch.items?.[0]).toMatchObject({ change: 'adjust', decidedBy: 'llm' });
+        expect(calls.logs).toContain('[lol-patch] 아이템 규칙 nerf ≠ Claude adjust: 벼락폭풍검');
+    });
+
+    it('26.22(아이템 2개·줄 3개): 입력·저장 모두 아이템 단위, Claude는 한 번만 부른다', async () => {
+        const article = parsePatchArticle(fixture('patch-26-22.html'));
+        expect(article.items.map((i) => i.name)).toEqual(['도란의 활', '지배자의 피갑옷']);
+        const response = {
+            champions: article.champions.map((c) => ({ name: c.name, change: 'adjust', summary: `${c.name} 요약이에요.` })),
+            items: [
+                { name: '도란의 활', change: 'nerf', summary: '공격력이 줄어요.' },
+                { name: '지배자의 피갑옷', change: 'adjust', summary: '효과가 조정돼요.' }
+            ]
+        };
+        await runLolPatch(deps(response, { fetchText: (url) => Promise.resolve(url === LIST_URL ? fixture('list.html') : fixture('patch-26-22.html')) }));
+        const items = stored().patch.items ?? [];
+        expect(items.map((i) => [i.name, i.change, i.decidedBy])).toEqual([
+            ['도란의 활', 'nerf', 'rule'],
+            ['지배자의 피갑옷', 'adjust', 'llm']
+        ]);
+        expect(items[1]?.changes).toHaveLength(2);
+        expect(calls.claude).toHaveLength(1);
+        const sent = JSON.parse(calls.claude[0]?.prompt ?? '') as { items: { name: string; ruleVerdict: string | null }[] };
+        expect(sent.items.map((i) => [i.name, i.ruleVerdict])).toEqual([
+            ['도란의 활', 'nerf'],
+            ['지배자의 피갑옷', null]
+        ]);
+    });
+
+    it('아이템이 0개인 패치는 items: []로 저장하고 Claude도 items: []를 돌려줘야 한다', async () => {
+        const noItems = fixture('patch-26-23.html').replace(/patch-items/g, 'x-items');
+        const fetchText = (url: string): Promise<string> => Promise.resolve(url === LIST_URL ? fixture('list.html') : noItems);
+        await runLolPatch(deps({ ...agree(), items: [] }, { fetchText }));
+        expect(stored().patch.items).toEqual([]);
+        expect(JSON.parse(calls.claude[0]?.prompt ?? '')).toMatchObject({ items: [] });
+
+        rmSync(join(dir, 'lol-patch.json'));
+        rmSync(join(dir, 'lol-patch-attempts.json'));
+        await expect(runLolPatch(deps({ champions: agree().champions }, { fetchText }))).rejects.toThrow(/검증/);
+        expect(existsSync(join(dir, 'lol-patch.json'))).toBe(false);
+    });
+
     it('Data Dragon 이름으로 key를 붙이고, 못 맞춘 이름은 null', async () => {
         const fetchJson = deps(agree()).fetchJson;
         await runLolPatch(
@@ -141,11 +205,22 @@ describe('lol-patch 작업', () => {
         expect(by.get('멜')).toBeNull();
     });
 
+    it('아이템 key: 이름이 맞으면 아이템 id, 못 맞추면 null', async () => {
+        const fetchJson = deps(agree()).fetchJson;
+        await runLolPatch(
+            deps(agree(), {
+                fetchJson: async <T>(url: string): Promise<T> => (url === DDRAGON_ITEMS ? ({ data: {} } as T) : fetchJson<T>(url))
+            })
+        );
+        expect(stored().patch.items?.[0]?.key).toBeNull();
+    });
+
     it('Data Dragon이 실패해도 key:null로 저장한다', async () => {
         await runLolPatch(deps(agree(), { fetchJson: () => Promise.reject(new Error('HTTP 503')) }));
         const champions = stored().patch.champions;
         expect(champions).toHaveLength(NAMES.length);
         expect(champions.every((c) => c.key === null)).toBe(true);
+        expect(stored().patch.items?.every((i) => i.key === null)).toBe(true);
         expect(calls.logs.some((line) => line.includes('Data Dragon'))).toBe(true);
     });
 
@@ -248,21 +323,44 @@ describe('lol-patch 작업', () => {
         });
 
         it('Claude 응답에 모르는 챔피언', async () => {
-            const response = agree() as ClaudeOutput;
+            const response = agree();
             await expectNothingWritten(
-                runLolPatch(deps({ champions: [...response.champions.slice(1), { name: '없는이', change: 'buff', summary: 's' }] })),
+                runLolPatch(deps({ ...response, champions: [...response.champions.slice(1), { name: '없는이', change: 'buff', summary: 's' }] })),
                 /검증/
             );
         });
 
         it('Claude 응답에 빠진 챔피언', async () => {
-            const response = agree() as ClaudeOutput;
-            await expectNothingWritten(runLolPatch(deps({ champions: response.champions.slice(1) })), /검증/);
+            const response = agree();
+            await expectNothingWritten(runLolPatch(deps({ ...response, champions: response.champions.slice(1) })), /검증/);
+        });
+
+        it.each([
+            ['빠진 아이템', (only: ClaudeChange) => [{ ...only, name: only.name }].slice(1)],
+            ['모르는 아이템', (only: ClaudeChange) => [{ ...only, name: '없는템' }]],
+            ['중복 아이템', (only: ClaudeChange) => [only, only]]
+        ])('Claude 응답의 아이템: %s', async (_name, make) => {
+            const response = agree();
+            await expectNothingWritten(runLolPatch(deps({ ...response, items: make(response.items[0] as ClaudeChange) })), /검증/);
+        });
+
+        it('Claude 응답에 items 키가 없다', async () => {
+            await expectNothingWritten(runLolPatch(deps({ champions: agree().champions })), /검증/);
+        });
+
+        it('아이템의 허용 밖 change·빈 요약', async () => {
+            const response = agree();
+            const only = response.items[0] as ClaudeChange;
+            await expectNothingWritten(runLolPatch(deps({ ...response, items: [{ ...only, change: 'neutral' }] })), /검증/);
+            await expectNothingWritten(runLolPatch(deps({ ...response, items: [{ ...only, summary: ' ' }] })), /검증/);
         });
 
         it('허용 밖 change', async () => {
-            const response = agree() as ClaudeOutput;
-            await expectNothingWritten(runLolPatch(deps({ champions: response.champions.map((c, i) => (i === 0 ? { ...c, change: 'neutral' } : c)) })), /검증/);
+            const response = agree();
+            await expectNothingWritten(
+                runLolPatch(deps({ ...response, champions: response.champions.map((c, i) => (i === 0 ? { ...c, change: 'neutral' } : c)) })),
+                /검증/
+            );
         });
 
         it('Claude CLI 실패·깨진 JSON', async () => {
@@ -271,7 +369,7 @@ describe('lol-patch 작업', () => {
 
         it('저장 파일이 없었으면 만들지도 않는다', async () => {
             rmSync(join(dir, 'lol-patch.json'));
-            await expect(runLolPatch(deps({ champions: [] }))).rejects.toThrow();
+            await expect(runLolPatch(deps({ champions: [], items: [] }))).rejects.toThrow();
             expect(existsSync(join(dir, 'lol-patch.json'))).toBe(false);
         });
     });
@@ -279,21 +377,35 @@ describe('lol-patch 작업', () => {
 
 describe('isClaudeOutput (검증기)', () => {
     const valid = (name: string): ClaudeChange => ({ name, change: 'buff', summary: '요약이에요.' });
-    const check = (value: unknown): boolean => isClaudeOutput(['가', '나'])(value);
+    const check = (value: unknown): boolean => isClaudeOutput(['가', '나'], ['템'])(value);
+    const ok = { champions: [valid('가'), valid('나')], items: [valid('템')] };
 
-    it('통과', () => expect(check({ champions: [valid('가'), valid('나')] })).toBe(true));
-    it('순서가 달라도 통과', () => expect(check({ champions: [valid('나'), valid('가')] })).toBe(true));
+    it('통과', () => expect(check(ok)).toBe(true));
+    it('순서가 달라도 통과', () => expect(check({ ...ok, champions: [valid('나'), valid('가')] })).toBe(true));
+    it('아이템이 없는 패치는 items: []만 통과', () => {
+        expect(isClaudeOutput(['가'], [])({ champions: [valid('가')], items: [] })).toBe(true);
+        expect(isClaudeOutput(['가'], [])({ champions: [valid('가')] })).toBe(false);
+        expect(isClaudeOutput(['가'], [])({ champions: [valid('가')], items: [valid('템')] })).toBe(false);
+    });
     it.each([
         ['객체가 아님', 'x'],
         ['null', null],
-        ['champions가 배열이 아님', { champions: {} }],
-        ['빠진 챔피언', { champions: [valid('가')] }],
-        ['모르는 챔피언', { champions: [valid('가'), valid('다')] }],
-        ['중복 챔피언', { champions: [valid('가'), valid('가')] }],
-        ['허용 밖 change', { champions: [valid('가'), { ...valid('나'), change: 'neutral' }] }],
-        ['빈 요약', { champions: [valid('가'), { ...valid('나'), summary: '  ' }] }],
-        ['문자열이 아닌 요약', { champions: [valid('가'), { ...valid('나'), summary: 3 }] }],
-        ['챔피언이 객체가 아님', { champions: [valid('가'), 'x'] }]
+        ['champions가 배열이 아님', { ...ok, champions: {} }],
+        ['빠진 챔피언', { ...ok, champions: [valid('가')] }],
+        ['모르는 챔피언', { ...ok, champions: [valid('가'), valid('다')] }],
+        ['중복 챔피언', { ...ok, champions: [valid('가'), valid('가')] }],
+        ['허용 밖 change', { ...ok, champions: [valid('가'), { ...valid('나'), change: 'neutral' }] }],
+        ['빈 요약', { ...ok, champions: [valid('가'), { ...valid('나'), summary: '  ' }] }],
+        ['문자열이 아닌 요약', { ...ok, champions: [valid('가'), { ...valid('나'), summary: 3 }] }],
+        ['챔피언이 객체가 아님', { ...ok, champions: [valid('가'), 'x'] }],
+        ['items 키 없음', { champions: ok.champions }],
+        ['items가 배열이 아님', { ...ok, items: {} }],
+        ['빠진 아이템', { ...ok, items: [] }],
+        ['모르는 아이템', { ...ok, items: [valid('없는템')] }],
+        ['중복 아이템', { ...ok, items: [valid('템'), valid('템')] }],
+        ['아이템 허용 밖 change', { ...ok, items: [{ ...valid('템'), change: 'neutral' }] }],
+        ['아이템 빈 요약', { ...ok, items: [{ ...valid('템'), summary: '' }] }],
+        ['챔피언 이름이 아이템 칸에', { ...ok, items: [valid('가')] }]
     ])('거부: %s', (_name, value) => expect(check(value)).toBe(false));
 });
 
@@ -353,20 +465,38 @@ describe('pickLatestPatch (목록 필터)', () => {
     });
 });
 
-describe('championKeys (Data Dragon)', () => {
+describe('ddragonKeys (Data Dragon)', () => {
     const fake = <T>(url: string): Promise<T> => {
         if (url === 'https://dd.test/api/versions.json') return Promise.resolve(['1.2.3', '1.2.2'] as T);
         if (url === 'https://dd.test/cdn/1.2.3/data/ko_KR/champion.json') {
             return Promise.resolve({ data: { MasterYi: { id: 'MasterYi', name: '마스터 이' }, KSante: { id: 'KSante', name: '크산테' } } } as T);
         }
+        if (url === 'https://dd.test/cdn/1.2.3/data/ko_KR/item.json') {
+            return Promise.resolve({
+                data: {
+                    447111: { name: '지배자의 피갑옷', maps: { '11': false, '30': true } },
+                    2501: { name: '지배자의 피갑옷', maps: { '11': true } },
+                    1086: { name: '도란의 활', maps: { '11': true } },
+                    9999: { name: '아레나 전용', maps: { '11': false } }
+                }
+            } as T);
+        }
         return Promise.reject(new Error(`예상 밖 URL ${url}`));
     };
 
     it('최신 버전의 한국어 이름 → id, 없는 이름은 빠진다', async () => {
-        expect(await championKeys(['마스터 이', '크산테', '없는이'], 'https://dd.test', fake)).toEqual({ '마스터 이': 'MasterYi', 크산테: 'KSante' });
+        const keys = await ddragonKeys(['마스터 이', '크산테', '없는이'], [], 'https://dd.test', '11', fake);
+        expect(keys).toEqual({ champions: { '마스터 이': 'MasterYi', 크산테: 'KSante' }, items: {} });
+    });
+
+    it('아이템은 이름이 정확히 같은 것만, 같은 이름이면 소환사의 협곡에서 쓰이는 id를 고른다', async () => {
+        const keys = await ddragonKeys([], ['지배자의 피갑옷', '도란의 활', '아레나 전용', '없는템', '도란의 활 '], 'https://dd.test', '11', fake);
+        expect(keys.items).toEqual({ '지배자의 피갑옷': '2501', '도란의 활': '1086' });
     });
 
     it('요청이 실패하면 던진다', async () => {
-        await expect(championKeys(['크산테'], 'https://dd.test', () => Promise.reject(new Error('HTTP 500')))).rejects.toThrow('HTTP 500');
+        await expect(ddragonKeys(['크산테'], [], 'https://dd.test', '11', () => Promise.reject(new Error('HTTP 500')))).rejects.toThrow('HTTP 500');
+        const itemFails = <T>(url: string): Promise<T> => (url.endsWith('item.json') ? Promise.reject(new Error('HTTP 404')) : fake<T>(url));
+        await expect(ddragonKeys(['크산테'], ['도란의 활'], 'https://dd.test', '11', itemFails)).rejects.toThrow('HTTP 404');
     });
 });
