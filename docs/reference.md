@@ -84,8 +84,9 @@ Task 2에서 추가: `bin/scheduler.ts`, `modules/scheduler/{index,lock,config}.
 
 ## `maple-sunday` 수집 작업 (`modules/collector/jobs/maple-sunday.ts`, 순수 추출 `modules/maple/sunday.ts`)
 
-흐름: 키 확인 → `GET {apiBaseUrl}/notice-event`(헤더 `x-nxopen-api-key`) → `findSunday`(제목에 `maple.json` `keyword`, `date`가 가장 최근) → 없으면 `{ updatedAt, event: null }` 저장(실패 아님) → 있으면 `notice-event/detail?notice_id=` → `extractBenefits`(본문 HTML의 `li` 글, 공백 정리·중복 제거) → `{ title, url, startsAt, endsAt, benefits }` 저장(`startsAt/endsAt`은 `date_event_start/end` 값 그대로).
+흐름: 키 확인 → `GET {apiBaseUrl}/notice-event`(헤더 `x-nxopen-api-key`) → `findSunday`(제목에 `maple.json` `keyword`가 있고 **이벤트가 아직 끝나지 않은**(`date_event_end` ≥ 지금) 공지 중 `date`가 가장 최근) → 없으면 `{ updatedAt, event: null }` 저장(실패 아님) → 있으면 `notice-event/detail?notice_id=` → `extractBenefits`(본문 HTML의 `li` 글, 공백 정리·중복 제거) → `{ title, url, startsAt, endsAt, benefits }` 저장(`startsAt/endsAt`은 `date_event_start/end` 값 그대로).
 
+- 선택 규칙: 종료 전인 공지만 "이번 주"로 봅니다. 월~목 이번 주 공지가 나오기 전에는 지난주 공지가 이미 끝났으므로 `event: null`입니다. 공지는 보통 금요일에 공개되고 금요일이 공휴일이면 목요일에 공개되는데, 요일을 코드에 박지 않고 종료 시각만 보므로 두 경우 모두 공개되는 즉시 잡힙니다.
 - 규칙 추출이 비면(본문이 이미지뿐이거나 `li`가 아닌 구조) Claude(`prompts/maple-sunday.md`, 출력 `{ benefits: string[] }`)로 뽑습니다. 단 **저장된 이벤트의 `url`이 같고 혜택이 있으면 Claude를 부르지 않고 그 혜택을 재사용**합니다(구독 사용량 보호). Claude 응답이 비거나 잘못되면 던지고 쓰지 않습니다.
 - 실패(모두 던져 `status.json`에 남고 이전 파일은 그대로): 키 없음(`넥슨 API 키 없음`, 요청 없음), 401·403(`키가 거부됐습니다` — 만료·권한), 그 밖의 HTTP·네트워크 오류, Claude 실패. 키는 헤더에만 실리고 로그·오류·상태 문구에 들어가지 않습니다.
 - 확인한 API 모양: **문서 페이지가 JS 렌더링이라 자동으로 읽지 못했고 키도 없어 실제 응답을 보지 못했습니다.** 코드는 `event_notice[]`(항목 `title`·`url`·`notice_id`·`date`·`date_event_start`·`date_event_end`)와 상세 `contents`(HTML)를 가정합니다(`interfaces/index.ts`의 `NoticeEvent`·`NoticeEventDetail`). 키가 생기면 실제 응답으로 검증합니다.

@@ -11,9 +11,9 @@ export function loadMapleConfig(file: string = MAPLE_FILE): MapleConfig {
     return config as unknown as MapleConfig;
 }
 
-/** 제목에 키워드가 든 공지 중 `date`가 가장 최근인 것. 없으면 null. */
-export function findSunday(list: NoticeEvent[], keyword: string): NoticeEvent | null {
-    const matches = list.filter((notice) => notice.title.includes(keyword));
+/** 제목에 키워드가 든 공지 중 이벤트가 아직 끝나지 않은(`date_event_end`가 now 이후) 것 가운데 `date`가 가장 최근인 것. 없으면 null. */
+export function findSunday(list: NoticeEvent[], keyword: string, now: Date): NoticeEvent | null {
+    const matches = list.filter((notice) => notice.title.includes(keyword) && Date.parse(notice.date_event_end) >= now.getTime());
     return matches.reduce<NoticeEvent | null>(
         (latest, notice) => (latest === null || Date.parse(notice.date) > Date.parse(latest.date) ? notice : latest),
         null

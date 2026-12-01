@@ -14,7 +14,8 @@ const fixture = <T>(name: string): T => JSON.parse(readFileSync(resolve(__dirnam
 const config = loadMapleConfig();
 const LIST = fixture<{ event_notice: NoticeEvent[] }>('notice-event.json');
 const DETAIL = fixture<NoticeEventDetail>('detail.json');
-const NOW = new Date('2026-12-01T12:00:00.000Z');
+// 일요일(2026-11-29) 낮 12시 KST: 픽스처 공지(1421)의 이벤트가 진행 중인 때
+const NOW = new Date('2026-11-29T03:00:00.000Z');
 const KEY = 'test-key-not-real';
 const BENEFITS = ['주문의 흔적 강화 비용 50% 할인', '사냥을 통해 획득할 수 있는 솔 에르다 2배 증가'];
 
@@ -26,15 +27,26 @@ describe('extractBenefits·findSunday', () => {
         expect(extractBenefits(fixture<NoticeEventDetail>('detail-image-only.json').contents)).toEqual([]);
     });
     it('제목에 키워드가 든 공지 중 date가 가장 최근인 것을 고른다', () => {
-        expect(findSunday(LIST.event_notice, config.keyword)?.notice_id).toBe(1421);
+        expect(findSunday(LIST.event_notice, config.keyword, NOW)?.notice_id).toBe(1421);
     });
     it('키워드 공지가 없으면 null', () => {
         expect(
             findSunday(
                 LIST.event_notice.filter((n) => n.notice_id === 1415),
-                config.keyword
+                config.keyword,
+                NOW
             )
         ).toBeNull();
+    });
+    it('이벤트가 이미 끝난 공지는 고르지 않는다(다음 주 공지 전: 화요일이면 null)', () => {
+        expect(findSunday(LIST.event_notice, config.keyword, new Date('2026-12-01T03:00:00.000Z'))).toBeNull();
+    });
+    it('목요일(금요일 공휴일) 저녁에 공개된 이번 주말 공지를 고른다', () => {
+        expect(findSunday(LIST.event_notice, config.keyword, new Date('2026-11-26T10:00:00.000Z'))?.notice_id).toBe(1421);
+    });
+    it('종료 전인 공지가 둘이면 date가 최근인 것을 고른다', () => {
+        const older: NoticeEvent = { ...LIST.event_notice[1]!, notice_id: 1, date: '2026-11-20T10:00+09:00' };
+        expect(findSunday([older, ...LIST.event_notice], config.keyword, NOW)?.notice_id).toBe(1421);
     });
 });
 
@@ -100,6 +112,11 @@ describe('maple-sunday 작업', () => {
     it('썬데이 공지가 없으면 event: null로 저장한다(실패 아님)', async () => {
         await runMapleSunday(deps({ list: LIST.event_notice.filter((n) => n.notice_id === 1415) }));
         expect(stored()).toEqual({ updatedAt: NOW.toISOString(), event: null });
+    });
+
+    it('지난주 공지만 있으면(이번 주 공지 전) event: null로 저장한다', async () => {
+        await runMapleSunday(deps({ now: () => new Date('2026-12-01T03:00:00.000Z') }));
+        expect(stored()).toEqual({ updatedAt: '2026-12-01T03:00:00.000Z', event: null });
     });
 
     it('키가 없으면 던지고 요청도 쓰기도 하지 않는다', async () => {

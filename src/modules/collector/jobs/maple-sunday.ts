@@ -45,7 +45,7 @@ export async function runMapleSunday(deps: MapleSundayDeps): Promise<void> {
     if (deps.apiKey === null) throw new Error('넥슨 API 키 없음');
     const base = deps.config.apiBaseUrl;
     const list = await nexonJson<{ event_notice: NoticeEvent[] }>(deps, deps.apiKey, `${base}/notice-event`);
-    const notice = findSunday(list.event_notice, deps.config.keyword);
+    const notice = findSunday(list.event_notice, deps.config.keyword, deps.now());
 
     let data: MapleSundayData;
     if (notice === null) {
