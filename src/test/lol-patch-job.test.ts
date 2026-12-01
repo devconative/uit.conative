@@ -311,6 +311,35 @@ describe('pickLatestPatch (목록 필터)', () => {
         const mixed = [...s1, ...list.slice(2)];
         expect(pickLatestPatch(mixed, config.patchUrlPattern).title).toBe('26.21 패치 노트');
     });
+
+    it('시즌 첫 패치(26.1, patch-26-1-notes)와 이전 해 25.x 글을 잡고, 2025.S1.x·13.1B 같은 비정형 글은 건너뛴다(2026-12-02 목록 기준)', () => {
+        const matcher = new RegExp(config.patchUrlPattern);
+        const picked = (item: { url: string }): boolean => matcher.test(new URL(item.url).pathname);
+        const season = list.find((item) => item.title === '26.1 패치 노트');
+        expect(season?.url).toBe('https://www.leagueoflegends.com/ko-kr/news/game-updates/patch-26-1-notes');
+        expect(season && picked(season)).toBe(true);
+        expect(pickLatestPatch(list.slice(list.indexOf(season as (typeof list)[number])), config.patchUrlPattern).title).toBe('26.1 패치 노트');
+        expect(list.filter((item) => /^(?:\[#\d+\] |#\d+ )?(?:25|26)\.\d+ /.test(item.title)).every(picked)).toBe(true);
+        expect(list.filter((item) => !picked(item)).map((item) => item.title.replace(/^(?:\[#\d+\] |#\d+ )/, ''))).toEqual([
+            '2025.S1.3 패치 노트',
+            '2025.S1.2 패치노트',
+            '2025.S1.1 패치노트 (수정)',
+            '13.1B 패치노트 (수정)',
+            '10.17 패치 노트',
+            '9.24B 패치 노트',
+            '9.23 패치 노트(수정)',
+            '9.18 패치 노트(수정)',
+            '9.2 패치 노트',
+            '9.1 패치 노트'
+        ]);
+    });
+
+    it('목록에 없는 26.24는 아직 안 잡힌다(나오면 목록 맨 앞에서 잡힘: 두 주소 형태 모두 패턴에 맞음)', () => {
+        expect(list.some((item) => item.title.includes('26.24'))).toBe(false);
+        const matcher = new RegExp(config.patchUrlPattern);
+        expect(matcher.test('/ko-kr/news/game-updates/league-of-legends-patch-26-24-notes')).toBe(true);
+        expect(matcher.test('/ko-kr/news/game-updates/patch-26-24-notes/')).toBe(true);
+    });
 });
 
 describe('championKeys (Data Dragon)', () => {

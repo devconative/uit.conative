@@ -1,4 +1,5 @@
 // 픽스처는 2026-12-01에 https://www.leagueoflegends.com/ko-kr/ 의 실제 페이지를 받아 그대로 저장한 것이다(수정 금지).
+// patch-26-1.html(2026 시즌 첫 패치, 2026-01-07 공개)은 2026-12-02에 같은 방식으로 받았다. 26.24는 그날까지 목록에 없고(글 주소 404) 받지 못했다.
 // 갱신 방법은 docs/reference.md의 "LoL 파서 픽스처 갱신" 절.
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -122,5 +123,98 @@ describe('parsePatchArticle 26.22', () => {
             '야스오',
             '자헨'
         ]);
+    });
+});
+
+// 시즌 첫 패치(26.1). 제목은 목록 카드('26.1 패치 노트')와 달리 본문 페이지에서는 영어('Patch 26.1 Notes')다.
+// 아래 기대값은 원문(챔피언 절의 .patch-change-block 34개, li 103개)을 직접 읽어 `⇒` 앞뒤 숫자를 손으로 비교해 정했다.
+describe('parsePatchArticle 26.1 (시즌 첫 패치)', () => {
+    const article = parsePatchArticle(fixture('patch-26-1.html'));
+
+    it('버전·제목·공개 시각', () => {
+        expect(article.version).toBe('26.1');
+        expect(article.title).toBe('Patch 26.1 Notes');
+        expect(article.publishedAt).toBe('2026-01-07T19:00:00.000Z');
+    });
+
+    it('챔피언 34명(그 밖의 절의 블록 제외)과 변경 103줄', () => {
+        expect(article.champions.map((c) => c.name)).toEqual([
+            '카시오페아',
+            '사미라',
+            '아펠리오스',
+            '케이틀린',
+            '트리스타나',
+            '닐라',
+            '징크스',
+            '진',
+            '시비르',
+            '제리',
+            '루시안',
+            '자야',
+            '드레이븐',
+            '유나라',
+            '아크샨',
+            '갱플랭크',
+            '요네',
+            '야스오',
+            '미스 포츈',
+            '트린다미어',
+            '트위치',
+            '애쉬',
+            '스몰더',
+            '킨드레드',
+            '코르키',
+            '샤코',
+            '그레이브즈',
+            '퀸',
+            '세나',
+            '가렌',
+            '렝가',
+            '비에고',
+            '엘리스',
+            '잭스'
+        ]);
+        expect(article.champions.flatMap((c) => c.changes)).toHaveLength(103);
+        expect(article.champions.find((c) => c.name === '아펠리오스')?.changes).toHaveLength(8);
+    });
+
+    it('방향 규칙 결과가 손으로 읽은 결과와 같다: 모든 줄이 숫자만 같은 방향으로 바뀐 3명만 판정, 나머지는 Claude 몫', () => {
+        const verdicts = Object.fromEntries(article.champions.map((c) => [c.name, championVerdict(c.changes.map((line) => lineDirection(line, rules)))]));
+        expect(verdicts).toEqual({
+            카시오페아: null, // 증가 애매어 줄
+            사미라: null, // 값 개수 변경
+            아펠리오스: null, // 값 개수 변경
+            케이틀린: null,
+            트리스타나: null,
+            닐라: null, // 증가량
+            징크스: null, // 증가량
+            진: null,
+            시비르: null, // 한 줄은 하향이지만 치명타 계수 줄은 값 개수 변경
+            제리: null,
+            루시안: null,
+            자야: null, // 한 줄 안에서 오름·내림 섞임
+            드레이븐: null, // 증가량
+            유나라: 'nerf',
+            아크샨: null,
+            갱플랭크: null, // ⇒ 없는 설명 줄
+            요네: null,
+            야스오: null,
+            '미스 포츈': null,
+            트린다미어: null,
+            트위치: null, // 증가량
+            애쉬: null, // 증가량
+            스몰더: null,
+            킨드레드: null,
+            코르키: 'nerf',
+            샤코: null, // 하향 줄 + 상향 줄
+            그레이브즈: null,
+            퀸: null,
+            세나: null,
+            가렌: 'nerf',
+            렝가: null, // ⇒ 없는 설명 줄
+            비에고: null, // 하향 줄 + 상향 줄
+            엘리스: null,
+            잭스: null
+        });
     });
 });
