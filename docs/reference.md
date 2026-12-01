@@ -46,11 +46,11 @@ Task 2에서 추가: `bin/scheduler.ts`, `modules/scheduler/{index,lock,config}.
 
 ## LoL 패치노트 파서·방향 규칙 (`modules/lol/`)
 
-순수 함수만 있습니다(네트워크·파일 쓰기 없음). 수집·Claude 검사는 Task 4.
+`parse.ts`·`direction.ts`·`rules.ts`는 순수 함수만 있습니다(네트워크·파일 쓰기 없음). 수집·Claude 검사는 아래 "`lol-patch` 수집 작업".
 
-- **`parsePatchList(html)`**: 목록 페이지(`/ko-kr/news/tags/patch-notes/`)의 `__NEXT_DATA__` → `props.pageProps.page.blades[type=articleCardGrid].items`에서 `{ title, url, publishedAt }`를 페이지 순서(최신 먼저) 그대로 돌려줍니다. **`url`은 절대 URL**(`https://www.leagueoflegends.com/ko-kr/news/game-updates/…`; 카드의 상대 경로에 사이트 주소를 붙임). 카드가 모두 패치노트인지는 보장되지 않으니 필터(제목·버전)는 Task 4가 합니다.
+- **`parsePatchList(html)`**: 목록 페이지(`/ko-kr/news/tags/patch-notes/`)의 `__NEXT_DATA__` → `props.pageProps.page.blades[type=articleCardGrid].items`에서 `{ title, url, publishedAt }`를 페이지 순서(최신 먼저) 그대로 돌려줍니다. **`url`은 절대 URL**(`https://www.leagueoflegends.com/ko-kr/news/game-updates/…`; 카드의 상대 경로에 사이트 주소를 붙임). 카드가 모두 패치노트인지는 보장되지 않아(`2025.S1.2 패치노트` 등) 필터는 수집 작업의 `pickLatestPatch`가 합니다.
 - **`parsePatchArticle(html)`**: 본문 페이지의 `__NEXT_DATA__` → `patchNotesRichText` 블레이드의 `richText.body`(HTML 문자열)를 `node-html-parser`로 읽습니다. `version`은 제목(`리그 오브 레전드 26.23 패치 노트` → `26.23`), `publishedAt`은 `displayedPublishDate`. 챔피언은 문서 순서로 훑다가 `h2#patch-champions`를 만난 뒤 다음 `h2` 전까지의 `.patch-change-block`만 모읍니다(아이템 절도 같은 블록 구조라서). 블록마다 `name`(`.change-title`), `context`(`blockquote.context`), `changes`(`<li>` 텍스트, 공백 정리, `⇒` 유지).
-- **실패 처리**: `__NEXT_DATA__`·`patchNotesRichText`·제목의 버전이 없으면 **던집니다**(페이지 구조 변경 = 실제 실패, 이전 데이터 유지). 챔피언 절이 없으면 **던지지 않고 `champions: []`**를 돌려주므로 Task 4가 0명을 실패로 처리해야 합니다.
+- **실패 처리**: `__NEXT_DATA__`·`patchNotesRichText`·제목의 버전이 없으면 **던집니다**(페이지 구조 변경 = 실제 실패, 이전 데이터 유지). 챔피언 절이 없으면 **던지지 않고 `champions: []`**를 돌려주며, 수집 작업이 0명을 실패로 처리합니다.
 - **`lineDirection(줄, rules)`**: `⇒` 앞·뒤에서 숫자를 뽑아(천 단위 쉼표 `1,150`, 소수, `%`, 범위 `1,150~3,500`는 숫자 둘, 목록 `60/90/120`는 숫자 셋) 같은 자리끼리 비교합니다. 라벨(첫 `:` 앞)에 `lol.json`의 `lowerIsBetter` 문구가 있으면 부호를 뒤집습니다. 결과: 모두 같거나 오른 것만 있으면 `up`(상향), 내린 것만 있으면 `down`(하향), 오른 것과 내린 것이 섞이면 `mixed`. **`null`(코드로 판정 못 함)**: `⇒`가 없음, 이전·이후 숫자 개수가 다름(계수 신설·값 하나로 통일 등), 숫자가 모두 같음.
 - **`championVerdict(줄 방향 목록)`**: **모든 줄이 같은 방향**일 때만 판정합니다. 모두 `up`이면 `buff`, 모두 `down`이면 `nerf`. 줄이 없거나 섞였거나(`mixed` 포함) 판정 못 한 줄(`null`)이 하나라도 있으면 `null`이며, 이때는 부분 힌트 없이 Claude가 판정합니다.
 - **정확도 기준**: `test/lol-parse.test.ts`가 26.23(챔피언 13명, 25줄, 코드가 판정 못 한 줄 3개)의 챔피언별 결과를 고정합니다. 방향 규칙을 바꾸면 이 테스트가 먼저 깨집니다.
@@ -63,6 +63,23 @@ Task 2에서 추가: `bin/scheduler.ts`, `modules/scheduler/{index,lock,config}.
   curl -sL -A "$UA" https://www.leagueoflegends.com/ko-kr/news/game-updates/league-of-legends-patch-26-23-notes -o patch-26-23.html
   curl -sL -A "$UA" https://www.leagueoflegends.com/ko-kr/news/game-updates/league-of-legends-patch-26-22-notes -o patch-26-22.html
   ```
+
+## `lol-patch` 수집 작업 (`modules/collector/jobs/lol-patch.ts`)
+
+`runLolPatch(deps)`가 본체이고(설정·데이터 폴더·시계·로그·`fetchText`·`fetchJson`·`claude`를 주입), 작업 등록표에는 운영 기본값을 넣은 `lolPatchJob()`이 등록됩니다. 작업은 **실패하면 던지기만** 합니다. 잠금·상태(`status.json`) 기록은 `bin/scheduler.ts`의 `runJob`이 합니다.
+
+1. 목록(`lol.json` `patchListUrl`)을 받아 `parsePatchList` → **`pickLatestPatch`**: URL 경로가 `patchUrlPattern`(정규식, 기본 `patch-\d+-\d+-notes/?$`)에 맞는 첫 항목. 제목은 `26.21 패치 노트`·`[#1] 14.20 패치노트(수정)`처럼 제각각이고 `2025.S1.2` 같은 다른 글이 섞여 있어, 슬러그 쪽이 더 안정적이라 이를 씁니다. 맞는 글이 없으면 던짐.
+2. 본문을 받아 `parsePatchArticle`. **저장된 `lol-patch.json`의 `patch.version`과 같으면 Claude도 쓰기도 없이 끝**(구독 사용량 보호). 챔피언 0명이면 던짐(페이지 구조 변경).
+3. 챔피언마다 `lineDirection`·`championVerdict`로 `ruleVerdict`를 구해 **Claude를 패치당 1회** 부릅니다(재실행은 `version`이 바뀔 때만).
+4. Data Dragon `championKeys`(최신 버전 `ko_KR/champion.json`의 한국어 `name` → `id`)로 `key`를 붙입니다. 못 맞춘 이름은 `key: null`. **Data Dragon 요청이 실패하면 작업 실패가 아니라** 로그만 남기고 모든 `key`를 `null`로 저장합니다(아이콘 없이 이름만).
+5. `data/lol-patch.json`을 임시 파일 + rename으로 씁니다. `updatedAt`은 실행 시각, `patch.url`은 목록의 글 URL, `title`·`publishedAt`·`version`은 본문에서.
+
+- **Claude 계약**: 입력은 `{ champions: [{ name, context, changes: string[], ruleVerdict: 'buff'|'nerf'|null }] }`(모든 챔피언), 출력은 `{ champions: [{ name, change: 'buff'|'nerf'|'adjust', summary }] }`. 프롬프트는 `config/prompts/lol-patch.md`. 검증기 `isClaudeOutput`이 객체 아님·챔피언 이름 빠짐/모름/중복·`change` 허용 밖·빈 요약 또는 문자열 아님을 거부하고, 거부되면 던져서 **아무것도 쓰지 않습니다**(이전 파일 유지).
+- **`decidedBy`**: `ruleVerdict`가 있고 Claude의 `change`와 같을 때만 `'rule'`, 그 외(규칙 `null`이거나 Claude가 다르게 판정)는 `'llm'`. 규칙이 있는데 다르면 `[lol-patch] 규칙 buff ≠ Claude adjust: 이름`을 로그에 남깁니다. 최종 `change`는 항상 Claude 값.
+- **`changes`**: `[{ text, direction }]` — `text`는 원문 줄 그대로, `direction`은 `lineDirection` 결과(`up|down|mixed|null`). `context`는 파서가 뽑은 원문 설명.
+- **실패 조건 요약**(모두 던짐, 쓰지 않음): 목록에 패치 글 없음·페이지 구조 변경(`__NEXT_DATA__`·본문 없음)·챔피언 0명·Claude 토큰 없음/CLI 실패/깨진 JSON/검증 실패. HTTP 실패도 마찬가지(Data Dragon만 예외).
+- **Claude 사용량**: 새 패치 1개당 1회. 같은 버전은 3시간마다 돌아도 목록·본문 요청만 하고 Claude는 부르지 않습니다. 스케줄러가 다시 뜰 때도 저장된 버전이 같으면 부르지 않습니다. 단, 검증에 실패한 패치는 저장되지 않아 다음 주기에 다시 부릅니다.
+- **테스트** `test/lol-patch-job.test.ts`: 26.23 픽스처, 가짜 `fetchText`·`fetchJson`·`claude`(가짜 Claude는 받은 검증기를 자기 응답에 실제로 돌림). 실제 CLI·네트워크는 부르지 않습니다.
 
 ## API
 

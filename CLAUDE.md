@@ -9,7 +9,7 @@
   - 구현 계획 `docs/superpowers/plans/2026-12-01-uit.md`(Task 1~8)
   - 롤 데이터 소스 조사 `docs/research/2026-12-01-lol-patch-sources.md`
   - 문서 목록·결정 이력 `docs/README.md`
-- 지금 상태(2026-12-01): Task 1(뼈대)·Task 2(스케줄러·잠금·Claude CLI 호출)·Task 3(LoL 파서·방향 규칙) 완료. 다음은 계획의 Task 4. 작업 등록표가 비어 있어 `bin/scheduler.ts`는 Task 5까지 시작을 거부합니다(정상).
+- 지금 상태(2026-12-01): Task 1(뼈대)·Task 2(스케줄러·잠금·Claude CLI 호출)·Task 3(LoL 파서·방향 규칙)·Task 4(`lol-patch` 수집 작업) 완료. 다음은 계획의 Task 5. `maple-sunday`가 아직 등록 전이라 `schedule.json`에 그 작업을 넣으면 스케줄러가 시작을 거부합니다(정상).
 
 ## 작업 규칙
 
