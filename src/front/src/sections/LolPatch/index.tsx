@@ -94,20 +94,24 @@ export function LolPatch() {
     const patch = viewingPrevious ? previous : result.data.patch;
     // 신선도 줄은 수집 작업(최신 패치)의 상태라서 이전 패치를 보는 동안에는 숨긴다.
     const freshness = viewingPrevious ? undefined : <Freshness job={JOB} updatedAt={updatedAt} />;
+    const latestVersion = result.data.patch?.version;
+    const toggle = previous !== null && (
+        <button type="button" className={styles.toggle} onClick={() => setShowPrevious(!viewingPrevious)}>
+            {viewingPrevious ? (latestVersion === undefined ? '최신 패치' : `최신 패치 (${latestVersion})`) : `이전 패치 (${previous.version})`}
+        </button>
+    );
+    // 재처리로 현재 파일이 없는 동안에도 이전 패치는 볼 수 있다.
     if (patch === null)
         return (
             <Card title="LoL 패치" freshness={freshness}>
                 <CardMessage>아직 패치 정보가 없어요</CardMessage>
+                {toggle}
             </Card>
         );
 
     return (
         <Card title={`LoL ${patch.version} · ${formatMonthDay(patch.publishedAt)}`} freshness={freshness}>
-            {previous !== null && (
-                <button type="button" className={styles.toggle} onClick={() => setShowPrevious(!viewingPrevious)}>
-                    {viewingPrevious ? `최신 패치 (${result.data.patch.version})` : `이전 패치 (${previous.version})`}
-                </button>
-            )}
+            {toggle}
             <div key={patch.version}>
                 <ChangeGroups kind="champion" entries={patch.champions} />
                 {patch.items !== undefined && patch.items.length > 0 && (
