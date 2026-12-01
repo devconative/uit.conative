@@ -1,0 +1,9 @@
+node_modules/
+dist/
+src/public/
+src/data/
+.claude/
+.DS_Store
+# 비밀 값 파일(모양은 *.example.json)
+src/config/token-info.json
+src/config/nexon-info.json
