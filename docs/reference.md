@@ -92,8 +92,14 @@ Task 2에서 추가: `bin/scheduler.ts`, `modules/scheduler/{index,lock,config}.
 
 ## API
 
-| 경로              | 응답                                                                                                             |
-| ----------------- | ---------------------------------------------------------------------------------------------------------------- |
-| `GET /api/status` | `data/status.json`, 없으면 `{ "jobs": {} }`. `jobs[작업] = { lastRunAt, lastSuccessAt, lastErrorAt, lastError }` |
+앱과 웹이 읽는 **계약**입니다. **필드는 더하기만** 하고 지우거나 이름을 바꾸지 않습니다. 시각은 ISO 8601 문자열입니다.
+
+| 경로                    | 응답(저장 파일이 있을 때, 그대로)                                                                                                                                                                                                                                                                                                                              | 파일 없을 때                       | 캐시                                                  |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------- | ----------------------------------------------------- |
+| `GET /api/lol/patch`    | `data/lol-patch.json`: `{ updatedAt: string, patch: { version: string, title: string, url: string, publishedAt: string, champions: [{ name: string, key: string \| null, change: "buff" \| "nerf" \| "adjust", decidedBy: "rule" \| "llm", summary: string, context: string, changes: [{ text: string, direction: "up" \| "down" \| "mixed" \| null }] }] } }` | `{ updatedAt: null, patch: null }` | `Cache-Control: public, max-age=<api.cacheMaxAgeSec>` |
+| `GET /api/maple/sunday` | `data/maple-sunday.json`: `{ updatedAt: string, event: { title: string, url: string, startsAt: string, endsAt: string, benefits: string[] } \| null }` (`event`는 해당 공지가 없으면 `null`)                                                                                                                                                                   | `{ updatedAt: null, event: null }` | 위와 같음                                             |
+| `GET /api/status`       | `data/status.json`: `{ jobs: { [작업]: { lastRunAt, lastSuccessAt, lastErrorAt, lastError } } }`                                                                                                                                                                                                                                                               | `{ jobs: {} }`                     | 없음                                                  |
+
+`key`는 Data Dragon 챔피언 id(아이콘 URL용)이고 못 맞추면 `null`입니다. 수집이 실패하면 이전 파일이 그대로라 응답도 이전 값입니다(`updatedAt`으로 신선도 확인). 응답에 쓰는 캐시 초는 `src/config/runtime.json`의 `api.cacheMaxAgeSec`. CORS는 두지 않습니다(앱은 네이티브, 웹은 같은 출처).
 
 GET 외 메서드는 404입니다. 정적 파일·SPA는 Task 7에서 붙입니다.

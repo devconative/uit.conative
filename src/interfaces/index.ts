@@ -3,6 +3,7 @@ export interface Env {
     paths: { data: string; public: string; prompts: string };
     ai: { claudeBin: string; timeoutMs: number };
     logging: { level: string; access: boolean };
+    api: { cacheMaxAgeSec: number };
     http: { timeoutMs: number; userAgent: string };
     tokens: { claudeCodeOauthToken: string | null };
     nexon: { apiKey: string | null };

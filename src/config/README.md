@@ -4,19 +4,20 @@
 
 ## `runtime.json` (운영 기본값, git 포함)
 
-| 키               | 뜻                                                       |
-| ---------------- | -------------------------------------------------------- |
-| `server.nodeEnv` | 실행 환경 이름(`production`·`test` 등). 로그에 찍힘      |
-| `server.port`    | 웹 서버 포트(운영 8070)                                  |
-| `paths.data`     | 스케줄러가 쓰고 웹이 읽는 데이터 폴더(`data/*.json`)     |
-| `paths.public`   | 빌드된 웹 파일 폴더(Task 7에서 사용)                     |
-| `paths.prompts`  | Claude 프롬프트 폴더(`config/prompts`)                   |
-| `ai.claudeBin`   | `claude` CLI 실행 파일 이름·경로                         |
-| `ai.timeoutMs`   | CLI 호출 제한 시간(ms)                                   |
-| `logging.level`  | pino 로그 수준(`info`·`silent` 등)                       |
-| `logging.access` | `true`면 요청 로그(pino-http) 출력                       |
-| `http.timeoutMs` | 외부 사이트 요청(`fetchText`·`fetchJson`) 제한 시간(ms)  |
-| `http.userAgent` | 외부 요청의 User-Agent(Riot가 브라우저 비슷한 값을 요구) |
+| 키                   | 뜻                                                                                                                                               |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `server.nodeEnv`     | 실행 환경 이름(`production`·`test` 등). 로그에 찍힘                                                                                              |
+| `server.port`        | 웹 서버 포트(운영 8070)                                                                                                                          |
+| `paths.data`         | 스케줄러가 쓰고 웹이 읽는 데이터 폴더(`data/*.json`)                                                                                             |
+| `paths.public`       | 빌드된 웹 파일 폴더(Task 7에서 사용)                                                                                                             |
+| `paths.prompts`      | Claude 프롬프트 폴더(`config/prompts`)                                                                                                           |
+| `ai.claudeBin`       | `claude` CLI 실행 파일 이름·경로                                                                                                                 |
+| `ai.timeoutMs`       | CLI 호출 제한 시간(ms)                                                                                                                           |
+| `logging.level`      | pino 로그 수준(`info`·`silent` 등)                                                                                                               |
+| `logging.access`     | `true`면 요청 로그(pino-http) 출력                                                                                                               |
+| `api.cacheMaxAgeSec` | `GET /api/lol/patch`·`/api/maple/sunday` 응답의 `Cache-Control: public, max-age=<값>` 초(수집 주기보다 훨씬 짧게). `/api/status`에는 붙이지 않음 |
+| `http.timeoutMs`     | 외부 사이트 요청(`fetchText`·`fetchJson`) 제한 시간(ms)                                                                                          |
+| `http.userAgent`     | 외부 요청의 User-Agent(Riot가 브라우저 비슷한 값을 요구)                                                                                         |
 
 `runtime.json`에 `tokens`·`nexon` 키를 두면 시작하지 않습니다(비밀 값은 git 파일에 두지 않음).
 

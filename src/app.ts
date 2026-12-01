@@ -4,6 +4,8 @@ import { createAccessLog } from './modules/access-log';
 import { getEnv } from './modules/env';
 import { createErrorHandler } from './modules/error-handler';
 import { createLogger } from './modules/logger';
+import { createLolRouter } from './routes/lol';
+import { createMapleRouter } from './routes/maple';
 import { createStatusRouter } from './routes/status';
 
 /** env를 넘기면 그 설정으로 만든다(테스트가 데이터 폴더를 따로 지정). 안 넘기면 프로세스 인자로 읽은 운영 설정. */
@@ -13,6 +15,8 @@ export function createApp(env: Env = getEnv()): Express {
     const accessLog = createAccessLog(env, logger);
     if (accessLog) app.use(accessLog);
     app.use('/api', createStatusRouter(env.paths.data));
+    app.use('/api', createLolRouter(env.paths.data, env.api.cacheMaxAgeSec));
+    app.use('/api', createMapleRouter(env.paths.data, env.api.cacheMaxAgeSec));
     app.use(createErrorHandler(logger));
     return app;
 }

@@ -9,6 +9,7 @@ const CONFIG_SHAPE: Shape = {
     paths: { data: 'string', public: 'string', prompts: 'string' },
     ai: { claudeBin: 'string', timeoutMs: 'number' },
     logging: { level: 'string', access: 'boolean' },
+    api: { cacheMaxAgeSec: 'number' },
     http: { timeoutMs: 'number', userAgent: 'string' }
 };
 const TOKEN_SHAPE: Shape = { claudeCodeOauthToken: 'string' };

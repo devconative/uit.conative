@@ -3,6 +3,7 @@
     "paths": { "data": "data", "public": "public", "prompts": "config/prompts" },
     "ai": { "claudeBin": "claude", "timeoutMs": 300000 },
     "logging": { "level": "info", "access": true },
+    "api": { "cacheMaxAgeSec": 60 },
     "http": {
         "timeoutMs": 30000,
         "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36"
