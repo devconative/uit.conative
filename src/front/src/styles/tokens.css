@@ -16,6 +16,7 @@
     --color-nerf-bg: #3a1a1c;
     --color-adjust: #b4bccb;
     --color-adjust-bg: #262b36;
+    --color-warn: #fbbf24;
 
     --radius: 12px;
     --radius-sm: 8px;
@@ -37,5 +38,6 @@
         --color-nerf-bg: #fbe7e6;
         --color-adjust: #4a5263;
         --color-adjust-bg: #e8ebf0;
+        --color-warn: #8a5300;
     }
 }

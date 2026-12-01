@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { ChampionChange, LolChampion } from '@interfaces';
 import { useChampionIconUrl, useLolPatch } from '../../api';
 import { Card, CardMessage } from '../../components/Card';
+import { Freshness } from '../../components/Freshness';
 import { formatMonthDay } from '../../format';
 import styles from './style.module.css';
 
@@ -10,6 +11,8 @@ const GROUPS: { change: ChampionChange; mark: string; label: string; className: 
     { change: 'nerf', mark: '▼', label: '하향', className: styles.nerf! },
     { change: 'adjust', mark: '●', label: '조정', className: styles.adjust! }
 ];
+
+const JOB = 'lol-patch';
 
 function ChampionIcon({ champion }: { champion: LolChampion }) {
     const url = useChampionIconUrl(champion.key);
@@ -34,16 +37,17 @@ export function LolPatch() {
                 <CardMessage>불러오지 못했어요</CardMessage>
             </Card>
         );
-    const { patch } = result.data;
+    const { patch, updatedAt } = result.data;
+    const freshness = <Freshness job={JOB} updatedAt={updatedAt} />;
     if (patch === null)
         return (
-            <Card title="LoL 패치">
+            <Card title="LoL 패치" freshness={freshness}>
                 <CardMessage>아직 패치 정보가 없어요</CardMessage>
             </Card>
         );
 
     return (
-        <Card title={`LoL ${patch.version} · ${formatMonthDay(patch.publishedAt)}`}>
+        <Card title={`LoL ${patch.version} · ${formatMonthDay(patch.publishedAt)}`} freshness={freshness}>
             {GROUPS.map((group) => {
                 const champions = patch.champions.filter((c) => c.change === group.change);
                 if (champions.length === 0) return null;

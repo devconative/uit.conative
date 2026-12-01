@@ -1,0 +1,13 @@
+.line {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+    margin: -8px 0 12px;
+    color: var(--color-text-muted);
+    font-size: 13px;
+}
+
+.failing {
+    color: var(--color-warn);
+    font-weight: 600;
+}

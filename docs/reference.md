@@ -122,6 +122,7 @@ GET 외 메서드는 404입니다. `/api` 아래 없는 경로는 404 JSON(`{ "e
 - 테마: `styles/tokens.css`의 CSS 변수만 씁니다. 어두운 값이 기본, `@media (prefers-color-scheme: light)`가 덮어씁니다(수동 전환 없음). 상향 `--color-buff`·하향 `--color-nerf`·조정 `--color-adjust` + 각 `-bg`. 작은 글자 대비는 모두 4.5:1 이상(밝은 테마 최저: 상향 글자/칩 배경 4.78).
 - 칩은 `<button aria-expanded>`, 기호(▲▼●)와 글자 라벨을 함께 씁니다. 한 번에 한 챔피언만 펼쳐 요약 + 원문 변경 줄(`changes[].text`)을 보여 줍니다.
 - 아이콘: API에 Data Dragon 버전이 없어 브라우저가 `https://ddragon.leagueoflegends.com/api/versions.json`(CORS 허용)을 페이지당 한 번 받아 `cdn/<최신>/img/champion/<key>.png`를 만듭니다. `key`가 `null`이거나 버전·이미지 요청이 실패하면 이름만 보입니다. 버전 없는 CDN 경로는 정사각 아이콘에는 없음(타일은 접속 불가, 로딩 이미지만 200).
+- 신선도(2단계 Task 2): 웹이 `/api/status`를 페이지당 한 번 받아(`api.ts`의 `useJobStatus`) 카드 머리 아래 한 줄에 데이터 `updatedAt` 기준 "방금 / n분 / n시간 / n일 전 갱신"(내림, 브라우저가 그릴 때 한 번 계산, 실시간 갱신 없음)을 보입니다(`format.ts`의 `formatFreshness`). 카드→작업 이름은 각 섹션의 상수(`lol-patch`, `maple-sunday`). 해당 작업의 `lastErrorAt`이 `lastSuccessAt`보다 늦거나 성공 없이 실패만 있으면 "⚠ 갱신 실패 중"(`--color-warn`: 어두운 테마 `#fbbf24`/surface 10.3:1, 밝은 테마 `#8a5300`/흰색 6.3:1)을 덧붙입니다. `lastError` 문구는 화면에 내지 않습니다. 상태를 못 받았거나 작업이 없으면 이 줄의 실패 표시만 생략하고 카드는 정상입니다. 썬데이는 행사가 끝나 `event`가 `null`이어도 저장된 `updatedAt`으로 신선도를 보입니다.
 - 날짜는 `Asia/Seoul`로 표시(`M.DD`, 썬데이는 `M.DD(요일)`, 시작·끝이 같은 날이면 하루만).
 
 ## Docker (`Dockerfile`, `compose.yaml`, Task 8)
