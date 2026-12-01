@@ -102,3 +102,30 @@ export interface LolPatchData {
     updatedAt: string;
     patch: { version: string; title: string; url: string; publishedAt: string; champions: LolChampion[] };
 }
+
+/** `config/maple.json` */
+export interface MapleConfig {
+    apiBaseUrl: string;
+    keyword: string;
+}
+
+/** 넥슨 Open API `notice-event` 목록의 항목(문서 기준 필드. 실제 응답으로 아직 확인하지 못함). */
+export interface NoticeEvent {
+    title: string;
+    url: string;
+    notice_id: number;
+    date: string;
+    date_event_start: string;
+    date_event_end: string;
+}
+
+/** `notice-event/detail` 응답. `contents`는 공지 본문 HTML. */
+export interface NoticeEventDetail extends NoticeEvent {
+    contents: string;
+}
+
+/** `data/maple-sunday.json`. 앱이 읽는 API 계약이라 필드는 더하기만 한다. */
+export interface MapleSundayData {
+    updatedAt: string;
+    event: { title: string; url: string; startsAt: string; endsAt: string; benefits: string[] } | null;
+}

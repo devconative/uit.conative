@@ -1,0 +1,36 @@
+{
+    "event_notice": [
+        {
+            "title": "수정 썬데이 메이플",
+            "url": "https://maplestory.nexon.com/News/Event/1405",
+            "notice_id": 1405,
+            "date": "2026-10-23T10:00+09:00",
+            "date_event_start": "2026-10-25T00:00+09:00",
+            "date_event_end": "2026-10-25T23:59+09:00"
+        },
+        {
+            "title": "썬데이 메이플",
+            "url": "https://maplestory.nexon.com/News/Event/1421",
+            "notice_id": 1421,
+            "date": "2026-11-27T10:00+09:00",
+            "date_event_start": "2026-11-29T00:00+09:00",
+            "date_event_end": "2026-11-29T23:59+09:00"
+        },
+        {
+            "title": "소라의 24시간 편의점",
+            "url": "https://maplestory.nexon.com/News/Event/1415",
+            "notice_id": 1415,
+            "date": "2026-11-26T10:00+09:00",
+            "date_event_start": "2026-11-26T10:00+09:00",
+            "date_event_end": "2026-12-10T23:59+09:00"
+        },
+        {
+            "title": "스페셜 썬데이 메이플",
+            "url": "https://maplestory.nexon.com/News/Event/1418",
+            "notice_id": 1418,
+            "date": "2026-11-20T10:00+09:00",
+            "date_event_start": "2026-11-22T00:00+09:00",
+            "date_event_end": "2026-11-22T23:59+09:00"
+        }
+    ]
+}

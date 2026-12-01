@@ -35,7 +35,7 @@ Task 2에서 추가: `bin/scheduler.ts`, `modules/scheduler/{index,lock,config}.
 ## 스케줄러·잠금·상태·Claude 호출
 
 - **실행**: `npx tsx bin/scheduler.ts`(상시: 시작 때 작업마다 1회, 이후 `intervalMin`마다), `npx tsx bin/scheduler.ts run <작업>`(1회 실행 뒤 종료, 실패면 종료 코드 1). 같은 작업이 아직 도는 중이면 그 틱은 건너뛰고, 실패해도 다음 틱은 계속 돕니다.
-- **작업 등록표** `JOB_MODULES`(`modules/collector/jobs/index.ts`): `schedule.json`의 `module` 이름 → 함수. Task 4(`lol-patch`)·Task 5(`maple-sunday`)가 등록합니다. 등록 안 된 module이 있으면 스케줄러가 시작하지 않으므로 **Task 5까지는 `bin/scheduler.ts`가 시작을 거부하는 것이 정상**입니다.
+- **작업 등록표** `JOB_MODULES`(`modules/collector/jobs/index.ts`): `schedule.json`의 `module` 이름 → 함수. `lol-patch`·`maple-sunday` 둘이 등록돼 있습니다. 등록 안 된 module이 `schedule.json`에 있으면 스케줄러가 시작하지 않습니다.
 - **잠금** `withLock(fn, { dir?, retryMs?, maxWaitMs?, heartbeatMs?, staleMs? })`: lease 방식입니다. `<paths.data>/.scheduler.lock`을 `wx`로 만들어 `{pid, hostname, at, token}`를 적습니다(정보용 — 판정에는 쓰지 않음). 쥔 쪽은 작업이 도는 동안 `heartbeatMs`마다 파일 mtime을 갱신하고, **mtime이 `staleMs`보다 오래되면** 주인이 죽은 것으로 보고 회수합니다(내용이 깨졌거나 비어 있어도 같음). 못 얻으면 `retryMs`마다 재시도하다 `maxWaitMs`를 넘기면 던집니다. 회수는 파일을 `.stale.*` 이름으로 rename해 치운 뒤 다시 오래됐는지 확인하고 지웁니다(그사이 다른 프로세스가 새로 만든 잠금이었다면 `link`로 되돌림) — 두 대기자가 서로의 새 잠금을 지우지 않게 하려는 것입니다. 끝나면 내 token인 잠금만 지웁니다. 데이터 폴더가 없으면 만듭니다.
   - **pid 확인을 쓰지 않는 이유**: 잠금은 영속 볼륨에 있어 컨테이너가 강제 종료되면 남는데, 새 컨테이너의 프로세스가 같은 pid(보통 1)를 얻어 "살아 있음"으로 오판해 영원히 기다릴 수 있고, 별도 컨테이너에서 도는 1회 실행은 pid 공간이 달라 살아 있는 잠금을 죽은 것으로 오판해 지울 수 있습니다.
   - 스케줄러는 SIGTERM·SIGINT를 받으면 타이머를 멈추고 쥔 잠금을 풀고 종료합니다. 수동 1회 실행은 `docker compose exec scheduler npx tsx bin/scheduler.ts run <작업>`이든 별도 `run` 컨테이너든 같은 잠금 파일로 직렬화됩니다.
@@ -80,6 +80,15 @@ Task 2에서 추가: `bin/scheduler.ts`, `modules/scheduler/{index,lock,config}.
 - **실패 조건 요약**(모두 던짐, 쓰지 않음): 목록에 패치 글 없음·페이지 구조 변경(`__NEXT_DATA__`·본문 없음)·챔피언 0명·Claude 토큰 없음/CLI 실패/깨진 JSON/검증 실패. HTTP 실패도 마찬가지(Data Dragon만 예외).
 - **Claude 사용량**: 새 패치 1개당 1회. 같은 버전은 3시간마다 돌아도 목록·본문 요청만 하고 Claude는 부르지 않습니다. 스케줄러가 다시 뜰 때도 저장된 버전이 같으면 부르지 않습니다. 단, 검증에 실패한 패치는 저장되지 않아 다음 주기에 다시 부릅니다.
 - **테스트** `test/lol-patch-job.test.ts`: 26.23 픽스처, 가짜 `fetchText`·`fetchJson`·`claude`(가짜 Claude는 받은 검증기를 자기 응답에 실제로 돌림). 실제 CLI·네트워크는 부르지 않습니다.
+
+## `maple-sunday` 수집 작업 (`modules/collector/jobs/maple-sunday.ts`, 순수 추출 `modules/maple/sunday.ts`)
+
+흐름: 키 확인 → `GET {apiBaseUrl}/notice-event`(헤더 `x-nxopen-api-key`) → `findSunday`(제목에 `maple.json` `keyword`, `date`가 가장 최근) → 없으면 `{ updatedAt, event: null }` 저장(실패 아님) → 있으면 `notice-event/detail?notice_id=` → `extractBenefits`(본문 HTML의 `li` 글, 공백 정리·중복 제거) → `{ title, url, startsAt, endsAt, benefits }` 저장(`startsAt/endsAt`은 `date_event_start/end` 값 그대로).
+
+- 규칙 추출이 비면(본문이 이미지뿐이거나 `li`가 아닌 구조) Claude(`prompts/maple-sunday.md`, 출력 `{ benefits: string[] }`)로 뽑습니다. 단 **저장된 이벤트의 `url`이 같고 혜택이 있으면 Claude를 부르지 않고 그 혜택을 재사용**합니다(구독 사용량 보호). Claude 응답이 비거나 잘못되면 던지고 쓰지 않습니다.
+- 실패(모두 던져 `status.json`에 남고 이전 파일은 그대로): 키 없음(`넥슨 API 키 없음`, 요청 없음), 401·403(`키가 거부됐습니다` — 만료·권한), 그 밖의 HTTP·네트워크 오류, Claude 실패. 키는 헤더에만 실리고 로그·오류·상태 문구에 들어가지 않습니다.
+- 확인한 API 모양: **문서 페이지가 JS 렌더링이라 자동으로 읽지 못했고 키도 없어 실제 응답을 보지 못했습니다.** 코드는 `event_notice[]`(항목 `title`·`url`·`notice_id`·`date`·`date_event_start`·`date_event_end`)와 상세 `contents`(HTML)를 가정합니다(`interfaces/index.ts`의 `NoticeEvent`·`NoticeEventDetail`). 키가 생기면 실제 응답으로 검증합니다.
+- 실제 공지 모양(공개 사이트 확인): 2026-11 공지는 본문에 혜택이 글로 있음(예 2026-11-29 "주문의 흔적 강화 비용 50% 할인", "사냥을 통해 획득할 수 있는 솔 에르다 2배 증가"). 그러나 "스페셜 썬데이 메이플"은 글과 이미지가 섞여 글만으로는 불완전하고, 2025-09-14 공지는 본문이 이미지 한 장뿐이었습니다. 이 경우 규칙은 빈 배열이고 Claude도 이미지는 못 읽어 실패할 수 있습니다(데이터는 이전 것 유지, 상태에 실패 기록).
 
 ## API
 

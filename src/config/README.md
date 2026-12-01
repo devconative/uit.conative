@@ -61,7 +61,7 @@
 | `logChars.stderr`·`logChars.cliError` | CLI stderr·`is_error` 문구를 로그에 남길 최대 글자 수(오류 메시지·`status.json`에는 넣지 않음) |
 | `tasks.<작업>.model`                  | 작업별 모델(`--model`로 뒤에 붙음). 작업은 `lol-patch`·`maple-sunday`                          |
 
-프롬프트는 `paths.prompts/<작업>.md`(`config/prompts/`)이고, 그 내용 + 요청 본문을 stdin으로 CLI에 보냅니다(`lol-patch.md`는 있고 `maple-sunday.md`는 Task 5에서 만듭니다).
+프롬프트는 `paths.prompts/<작업>.md`(`config/prompts/`)이고, 그 내용 + 요청 본문을 stdin으로 CLI에 보냅니다(`lol-patch.md`·`maple-sunday.md`).
 
 ## `lol.json` (롤 수집·방향 규칙, git 포함)
 
@@ -78,6 +78,21 @@
 
 **키워드 조정 방법**: 26.22·26.23 패치노트 전체 `⇒` 줄을 훑어 정했습니다. 새 패치에서 방향이 거꾸로 나온 줄을 발견하면, 그 줄의 라벨이 "줄어드는 게 좋은" 항목인지 보고 문구를 더하거나 뺍니다. **마나** 같은 넓은 단어는 넣지 않습니다(최대 마나·마나 재생은 증가가 상향). 문구는 라벨에 포함되는지로만 검사하므로(값은 보지 않음) 다른 항목을 잘못 뒤집지 않을 만큼 구체적으로 적습니다. 바꾼 뒤에는 `npx vitest run test/lol-parse.test.ts`(26.23 챔피언별 방향 기준)가 그대로 통과해야 합니다.
 
+## `maple.json` (메이플 수집, git 포함)
+
+| 키           | 뜻                                                                                              |
+| ------------ | ----------------------------------------------------------------------------------------------- |
+| `apiBaseUrl` | 넥슨 Open API 메이플스토리 기준 URL(끝 `/` 없음). `/notice-event`·`/notice-event/detail`을 붙임 |
+| `keyword`    | 공지 제목에서 썬데이 메이플을 고르는 문구(포함 여부, 여러 개면 `date`가 가장 최근인 것)         |
+
+키가 빠지거나 모르는 키가 있으면 시작하지 않습니다.
+
+**넥슨 API 키**: https://openapi.nexon.com 에서 로그인 → 애플리케이션 등록 → 키 발급. 받은 값을 `src/config/nexon-info.json`(`nexon-info.example.json` 복사, `{ "apiKey": "…" }`)에 넣고 `chmod 600`. 이 파일은 git에 올리지 않으며 값은 문서·로그에 옮기지 않습니다. 파일이 없으면 `maple-sunday`가 "넥슨 API 키 없음"으로 실패합니다.
+
 ## `prompts/lol-patch.md` (Claude 프롬프트)
 
 `lol-patch` 작업이 패치당 한 번 `claude`에 보내는 지시문입니다(뒤에 `{ champions: [{ name, context, changes, ruleVerdict }] }` JSON이 이어 붙음). 내용: 원문 변경 줄을 근거로 `buff`(상향)·`nerf`(하향)·`adjust`(조정, 섞임·리워크·신규·불명확·확신 없음) 판정, `ruleVerdict`는 원문이 분명히 반대일 때만 뒤집기, 요약은 해요체 한 줄 40자 안팎·수치를 지어내지 않기, 출력은 JSON 객체 하나(모든 챔피언·이름 그대로). 출력 모양이 바뀌면 `modules/collector/jobs/lol-patch.ts`의 `isClaudeOutput`도 함께 고칩니다. 비밀·개인 정보를 넣지 않습니다.
+
+## `prompts/maple-sunday.md` (Claude 프롬프트)
+
+`maple-sunday` 작업이 규칙 추출이 비었을 때만 `claude`에 보내는 지시문입니다(뒤에 `{ title, contents }` JSON). 본문 글에 적힌 혜택만 한 줄씩 뽑고 부가 안내는 제외, 이미지뿐이면 빈 배열. 출력 `{ benefits: string[] }`가 바뀌면 `modules/collector/jobs/maple-sunday.ts`의 `isClaudeBenefits`도 고칩니다.

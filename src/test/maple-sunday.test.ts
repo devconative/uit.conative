@@ -1,0 +1,147 @@
+// 픽스처는 넥슨 Open API 문서의 필드 모양에 맞춘 것이다(키가 아직 없어 실제 응답이 아님, 키 발급 뒤 교체).
+// 본문 혜택 문구는 공개 사이트 공지를 보고 만들었다: https://maplestory.nexon.com/News/Event/Closed/1421 (썬데이 메이플, 2026-11-29).
+// 같은 사이트의 2025-09-14 공지(Event/Closed/1190)는 본문이 이미지뿐이었다(detail-image-only.json이 그 모양).
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import type { MapleSundayData, NoticeEvent, NoticeEventDetail } from '../interfaces';
+import { HttpError } from '../modules/collector/services/http';
+import { runMapleSunday, type MapleSundayDeps } from '../modules/collector/jobs/maple-sunday';
+import { extractBenefits, findSunday, loadMapleConfig } from '../modules/maple/sunday';
+
+const fixture = <T>(name: string): T => JSON.parse(readFileSync(resolve(__dirname, 'fixtures/maple', name), 'utf8')) as T;
+const config = loadMapleConfig();
+const LIST = fixture<{ event_notice: NoticeEvent[] }>('notice-event.json');
+const DETAIL = fixture<NoticeEventDetail>('detail.json');
+const NOW = new Date('2026-12-01T12:00:00.000Z');
+const KEY = 'test-key-not-real';
+const BENEFITS = ['주문의 흔적 강화 비용 50% 할인', '사냥을 통해 획득할 수 있는 솔 에르다 2배 증가'];
+
+describe('extractBenefits·findSunday', () => {
+    it('본문 HTML의 li 글을 공백 정리해 순서대로 뽑는다', () => {
+        expect(extractBenefits(DETAIL.contents)).toEqual(BENEFITS);
+    });
+    it('li가 없으면(이미지뿐) 빈 배열', () => {
+        expect(extractBenefits(fixture<NoticeEventDetail>('detail-image-only.json').contents)).toEqual([]);
+    });
+    it('제목에 키워드가 든 공지 중 date가 가장 최근인 것을 고른다', () => {
+        expect(findSunday(LIST.event_notice, config.keyword)?.notice_id).toBe(1421);
+    });
+    it('키워드 공지가 없으면 null', () => {
+        expect(
+            findSunday(
+                LIST.event_notice.filter((n) => n.notice_id === 1415),
+                config.keyword
+            )
+        ).toBeNull();
+    });
+});
+
+describe('maple-sunday 작업', () => {
+    let dir: string;
+    let claudeCalls: string[];
+    let fetched: { url: string; headers: Record<string, string> }[];
+
+    beforeEach(() => {
+        dir = mkdtempSync(join(tmpdir(), 'maple-sunday-'));
+        claudeCalls = [];
+        fetched = [];
+    });
+    afterEach(() => rmSync(dir, { recursive: true, force: true }));
+
+    function deps(
+        extra: Partial<Omit<MapleSundayDeps, 'claude'>> & { list?: NoticeEvent[]; detail?: NoticeEventDetail; claude?: unknown } = {}
+    ): MapleSundayDeps {
+        const { list, detail, claude, ...rest } = extra;
+        return {
+            config,
+            apiKey: KEY,
+            dataDir: dir,
+            now: () => NOW,
+            log: () => undefined,
+            fetchJson: <T>(url: string, headers: Record<string, string>): Promise<T> => {
+                fetched.push({ url, headers });
+                if (url === `${config.apiBaseUrl}/notice-event`) return Promise.resolve({ event_notice: list ?? LIST.event_notice } as T);
+                if (url === `${config.apiBaseUrl}/notice-event/detail?notice_id=1421`) return Promise.resolve((detail ?? DETAIL) as T);
+                return Promise.reject(new Error(`예상 밖 URL ${url}`));
+            },
+            claude: <T>(prompt: string, validate: (value: unknown) => value is T): Promise<T> => {
+                claudeCalls.push(prompt);
+                if (!validate(claude)) return Promise.reject(new Error('Claude 응답이 검증을 통과하지 못했습니다'));
+                return Promise.resolve(claude);
+            },
+            ...rest
+        };
+    }
+
+    const file = (): string => join(dir, 'maple-sunday.json');
+    const stored = (): MapleSundayData => JSON.parse(readFileSync(file(), 'utf8')) as MapleSundayData;
+    const PREVIOUS = '{"previous":true}';
+
+    it('썬데이 공지가 있으면 규칙으로 혜택을 뽑아 저장한다(Claude 호출 없음)', async () => {
+        await runMapleSunday(deps());
+
+        expect(stored()).toEqual({
+            updatedAt: NOW.toISOString(),
+            event: {
+                title: '썬데이 메이플',
+                url: 'https://maplestory.nexon.com/News/Event/1421',
+                startsAt: '2026-11-29T00:00+09:00',
+                endsAt: '2026-11-29T23:59+09:00',
+                benefits: BENEFITS
+            }
+        });
+        expect(claudeCalls).toHaveLength(0);
+        expect(fetched.every((call) => call.headers['x-nxopen-api-key'] === KEY)).toBe(true);
+        expect(fetched.map((call) => call.url).join(' ')).not.toContain(KEY);
+    });
+
+    it('썬데이 공지가 없으면 event: null로 저장한다(실패 아님)', async () => {
+        await runMapleSunday(deps({ list: LIST.event_notice.filter((n) => n.notice_id === 1415) }));
+        expect(stored()).toEqual({ updatedAt: NOW.toISOString(), event: null });
+    });
+
+    it('키가 없으면 던지고 요청도 쓰기도 하지 않는다', async () => {
+        writeFileSync(file(), PREVIOUS);
+        await expect(runMapleSunday(deps({ apiKey: null }))).rejects.toThrow('넥슨 API 키 없음');
+        expect(fetched).toHaveLength(0);
+        expect(readFileSync(file(), 'utf8')).toBe(PREVIOUS);
+    });
+
+    it.each([401, 403])('HTTP %i면 키 문제로 던지고 이전 파일을 지키며 키 값을 메시지에 넣지 않는다', async (status) => {
+        writeFileSync(file(), PREVIOUS);
+        const error = await runMapleSunday(deps({ fetchJson: () => Promise.reject(new HttpError(status, 'https://open.api.nexon.com/x')) })).catch(
+            (e: unknown) => e
+        );
+        expect(error).toBeInstanceOf(Error);
+        expect((error as Error).message).toContain('키');
+        expect((error as Error).message).not.toContain(KEY);
+        expect(readFileSync(file(), 'utf8')).toBe(PREVIOUS);
+    });
+
+    it('그 밖의 HTTP 오류도 던지고 쓰지 않는다', async () => {
+        await expect(runMapleSunday(deps({ fetchJson: () => Promise.reject(new HttpError(500, 'u')) }))).rejects.toThrow('HTTP 500');
+        expect(existsSync(file())).toBe(false);
+    });
+
+    it('규칙 추출이 비면 Claude로 뽑아 저장한다', async () => {
+        await runMapleSunday(deps({ detail: fixture('detail-image-only.json'), claude: { benefits: BENEFITS } }));
+        expect(stored().event?.benefits).toEqual(BENEFITS);
+        expect(claudeCalls).toHaveLength(1);
+        expect(claudeCalls[0]).toContain('썬데이 메이플');
+    });
+
+    it.each([{ benefits: [] }, { benefits: [''] }, { benefits: 'x' }, {}])('Claude도 비거나 잘못되면 던지고 쓰지 않는다 (%j)', async (claude) => {
+        writeFileSync(file(), PREVIOUS);
+        await expect(runMapleSunday(deps({ detail: fixture('detail-image-only.json'), claude }))).rejects.toThrow();
+        expect(readFileSync(file(), 'utf8')).toBe(PREVIOUS);
+    });
+
+    it('같은 공지가 이미 저장돼 있고 규칙이 비면 저장된 혜택을 재사용한다(Claude 호출 없음)', async () => {
+        await runMapleSunday(deps());
+        await runMapleSunday(deps({ detail: fixture('detail-image-only.json'), claude: { benefits: ['다른 것'] } }));
+        expect(stored().event?.benefits).toEqual(BENEFITS);
+        expect(claudeCalls).toHaveLength(0);
+    });
+});
