@@ -44,6 +44,26 @@ Task 2에서 추가: `bin/scheduler.ts`, `modules/scheduler/{index,lock,config}.
 - **Claude 호출** `runClaudeJson(작업, 요청, 검증함수)`: 프롬프트 파일 + 요청 본문을 **stdin**으로 보내고(긴 본문이 인자 길이 제한에 걸리지 않게), 인자는 `claude.json`의 `args` + `--model <작업 모델>`. CLI 출력(`--output-format json`)의 `result` 문자열에서 ```json 울타리가 있으면 한 겹 벗기고 JSON으로 읽어 검증함수로 확인합니다. 토큰 없음·CLI 실패/timeout·`is_error`·JSON 아님·검증 실패는 모두 던집니다(`is_error`의 CLI 문구는 `/api/status`로 공개되므로 오류 메시지에 넣지 않고 stderr 로그에만 남김; 로그 길이 상한은 `claude.json` `logChars`)(작업은 실패로 기록되고 이전 데이터는 유지).
 - **테스트**: `node:child_process`의 `execFile`을 모킹하고, 프롬프트는 `test/fixtures/prompts/`를 씁니다. 실제 CLI·실제 데이터 폴더는 건드리지 않습니다.
 
+## LoL 패치노트 파서·방향 규칙 (`modules/lol/`)
+
+순수 함수만 있습니다(네트워크·파일 쓰기 없음). 수집·Claude 검사는 Task 4.
+
+- **`parsePatchList(html)`**: 목록 페이지(`/ko-kr/news/tags/patch-notes/`)의 `__NEXT_DATA__` → `props.pageProps.page.blades[type=articleCardGrid].items`에서 `{ title, url, publishedAt }`를 페이지 순서(최신 먼저) 그대로 돌려줍니다. **`url`은 절대 URL**(`https://www.leagueoflegends.com/ko-kr/news/game-updates/…`; 카드의 상대 경로에 사이트 주소를 붙임). 카드가 모두 패치노트인지는 보장되지 않으니 필터(제목·버전)는 Task 4가 합니다.
+- **`parsePatchArticle(html)`**: 본문 페이지의 `__NEXT_DATA__` → `patchNotesRichText` 블레이드의 `richText.body`(HTML 문자열)를 `node-html-parser`로 읽습니다. `version`은 제목(`리그 오브 레전드 26.23 패치 노트` → `26.23`), `publishedAt`은 `displayedPublishDate`. 챔피언은 문서 순서로 훑다가 `h2#patch-champions`를 만난 뒤 다음 `h2` 전까지의 `.patch-change-block`만 모읍니다(아이템 절도 같은 블록 구조라서). 블록마다 `name`(`.change-title`), `context`(`blockquote.context`), `changes`(`<li>` 텍스트, 공백 정리, `⇒` 유지).
+- **실패 처리**: `__NEXT_DATA__`·`patchNotesRichText`·제목의 버전이 없으면 **던집니다**(페이지 구조 변경 = 실제 실패, 이전 데이터 유지). 챔피언 절이 없으면 **던지지 않고 `champions: []`**를 돌려주므로 Task 4가 0명을 실패로 처리해야 합니다.
+- **`lineDirection(줄, rules)`**: `⇒` 앞·뒤에서 숫자를 뽑아(천 단위 쉼표 `1,150`, 소수, `%`, 범위 `1,150~3,500`는 숫자 둘, 목록 `60/90/120`는 숫자 셋) 같은 자리끼리 비교합니다. 라벨(첫 `:` 앞)에 `lol.json`의 `lowerIsBetter` 문구가 있으면 부호를 뒤집습니다. 결과: 모두 같거나 오른 것만 있으면 `up`(상향), 내린 것만 있으면 `down`(하향), 오른 것과 내린 것이 섞이면 `mixed`. **`null`(코드로 판정 못 함)**: `⇒`가 없음, 이전·이후 숫자 개수가 다름(계수 신설·값 하나로 통일 등), 숫자가 모두 같음.
+- **`championVerdict(줄 방향 목록)`**: `null` 줄은 무시하고 `up`·`down`만 봅니다. 모두 `up`이면 `buff`, 모두 `down`이면 `nerf`, 섞였거나(`mixed` 포함) 판정된 줄이 없으면 `null`(조정 후보). 이 값은 1차 판정이고 Claude가 모든 챔피언을 다시 검사합니다.
+- **정확도 기준**: `test/lol-parse.test.ts`가 26.23(챔피언 13명, 25줄, 코드가 판정 못 한 줄 3개)의 챔피언별 결과를 고정합니다. 방향 규칙을 바꾸면 이 테스트가 먼저 깨집니다.
+- **픽스처 갱신** `src/test/fixtures/lol/{list,patch-26-23,patch-26-22}.html`은 실제 페이지를 **수정 없이** 저장한 것입니다(Prettier 제외). 구조가 바뀌었는지 볼 때만 다시 받습니다(받으면 테스트의 기대값도 새 페이지에 맞춰 손으로 확인하고 고쳐야 함):
+
+  ```sh
+  cd src/test/fixtures/lol
+  UA="Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130 Safari/537.36"
+  curl -sL -A "$UA" https://www.leagueoflegends.com/ko-kr/news/tags/patch-notes/ -o list.html
+  curl -sL -A "$UA" https://www.leagueoflegends.com/ko-kr/news/game-updates/league-of-legends-patch-26-23-notes -o patch-26-23.html
+  curl -sL -A "$UA" https://www.leagueoflegends.com/ko-kr/news/game-updates/league-of-legends-patch-26-22-notes -o patch-26-22.html
+  ```
+
 ## API
 
 | 경로              | 응답                                                                                                             |

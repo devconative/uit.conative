@@ -45,3 +45,30 @@ export interface ClaudeConfig {
     logChars: { stderr: number; cliError: number };
     tasks: Record<JobModuleName, { model: string }>;
 }
+
+/** `config/lol.json`. 라벨(첫 `:` 앞)에 이 문구가 들어 있으면 값이 줄어드는 것이 상향이다. */
+export interface LolRules {
+    lowerIsBetter: string[];
+}
+
+export type LineDirection = 'up' | 'down' | 'mixed';
+export type ChampionVerdict = 'buff' | 'nerf';
+
+export interface PatchListItem {
+    title: string;
+    url: string;
+    publishedAt: string;
+}
+
+export interface RawChampion {
+    name: string;
+    context: string;
+    changes: string[];
+}
+
+export interface PatchArticle {
+    version: string;
+    title: string;
+    publishedAt: string;
+    champions: RawChampion[];
+}

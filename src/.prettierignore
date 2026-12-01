@@ -4,7 +4,9 @@ public
 data
 front
 config/*.json
+test/fixtures/lol
 !config/runtime.json
+!config/lol.json
 !config/runtime.test.json
 !config/*.example.json
 package-lock.json
