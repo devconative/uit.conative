@@ -15,6 +15,7 @@
 
 - Cloudflare Tunnel: `uit.conative.dev → http://127.0.0.1:8070`
 - 넥슨 Open API 키 발급(`nexon-info.json`). 키가 생기면 `notice-event`·`detail` 실제 응답으로 `src/test/fixtures/maple/`을 교체하고 필드 이름·본문 HTML 모양(특히 혜택이 `li`인지)을 확인. 키 값은 어디에도 옮기지 않음
-- 비밀 파일 배치(`src/config/token-info.json`·`nexon-info.json`, 권한 600; 모양은 `*.example.json`)
+- 비밀 파일 배치(`src/config/token-info.json`·`nexon-info.json`, 권한 600; 모양은 `*.example.json`). 컨테이너는 uid 1000(`node`)으로 돌므로 리눅스 호스트에서는 파일 소유자도 맞아야 읽힌다(Docker Desktop for Mac은 보통 가려 주지만 미검증). `UIT_DATA_VOLUME`을 호스트 경로로 쓰면 uid 1000이 쓸 수 있어야 한다
+- 읽기 권한 확인(`docker compose up -d web scheduler` 직후, 값은 출력하지 않음): `docker compose exec scheduler node -e "const fs=require('fs');for(const f of ['token-info','nexon-info'])fs.accessSync('config/'+f+'.json',fs.constants.R_OK);console.log('ok')"`. 실패하면 파일 소유자를 맞추거나(`chown`) `UIT_USER="<호스트 uid>:<gid>"`를 운영 스크립트가 넘기고 데이터 호스트 경로 권한도 맞춘다
 - 첫 반영 순서: 운영 스크립트에 앱 등록(`UIT_PORT`·`UIT_CONFIG_DIR`·`UIT_DATA_VOLUME` 전달) → `docker compose build` → `web`만 먼저 올려 `curl 127.0.0.1:8070/api/status`가 200인지 확인 → Tunnel 연결 → `scheduler` 올리기(처음 한 번 Claude 호출) → `/api/status`에서 작업 결과 확인 → 첫 LoL 판정을 **원문 패치노트와 대조** → 이상 없으면 `dev` → `main` 병합·push(운영자 승인)
 - x64 이미지는 빌드해 보지 않았다(운영 맥이 x64면 첫 빌드에서 `claude --version` 확인)

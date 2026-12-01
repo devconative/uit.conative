@@ -133,8 +133,10 @@ GET 외 메서드는 404입니다. `/api` 아래 없는 경로는 404 JSON(`{ "e
 | `UIT_PORT`        | `8070`               | 호스트 쪽 웹 포트(`127.0.0.1`에만 연다, 컨테이너 안은 8070) |
 | `UIT_CONFIG_DIR`  | `./src/config`       | `/app/src/config`에 읽기 전용으로 마운트(비밀 파일 포함)    |
 | `UIT_DATA_VOLUME` | `uit-data`           | `/app/src/data`(수집 결과·잠금 파일). 이름 또는 호스트 경로 |
+| `UIT_USER`        | `node`               | 컨테이너 실행 사용자(`uid:gid`도 가능)                      |
 | `UIT_IMAGE`       | `uit-conative:local` | 이미지 이름                                                 |
 
+- **컨테이너 사용자**: 기본은 이미지의 `node`(uid 1000). `UIT_CONFIG_DIR`의 비밀 파일(`token-info.json`·`nexon-info.json`)은 이 사용자가 읽을 수 있어야 하므로, 리눅스 호스트에서 권한 600이면 소유자가 uid 1000이어야 한다. 아니면 `UIT_USER="<호스트 uid>:<gid>"`로 맞춘다. `UIT_DATA_VOLUME`을 호스트 경로로 두면 그 폴더도 실행 사용자가 쓸 수 있어야 한다(이름 있는 볼륨은 이미지에서 `node` 소유로 초기화되므로 `UIT_USER`를 바꿨다면 호스트 경로를 쓰고 권한을 맞춘다). Docker Desktop for Mac은 바인드 마운트가 소유자를 가려 보통 문제없지만 미검증이다.
 - `web`: `127.0.0.1:${UIT_PORT}:8070`, 헬스체크는 node 한 줄로 `GET /api/status`. `scheduler`: 같은 이미지, 명령 `node dist/bin/scheduler.js`, 포트 없음. 둘 다 `init: true`(신호 전달), `restart: unless-stopped`. 토큰은 compose·Dockerfile에 없고 `config/token-info.json`을 코드가 읽어 `claude` 자식 프로세스에만 `CLAUDE_CODE_OAUTH_TOKEN`으로 넘긴다. CLI의 `HOME`은 `/home/node`(쓰기 가능, 컨테이너 안).
 - 빌드·기동: `docker compose build`, `docker compose up -d web`(확인 후) `docker compose up -d scheduler`. 스케줄러는 뜰 때 작업이 한 번 돌아 Claude를 부를 수 있다.
 - 수동 1회 실행: `docker compose exec scheduler node dist/bin/scheduler.js run lol-patch` (**실제로 Claude를 부를 수 있음**, 같은 패치는 다시 처리하지 않음).
