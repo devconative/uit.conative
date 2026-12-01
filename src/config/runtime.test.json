@@ -1,0 +1,6 @@
+{
+    "server": { "nodeEnv": "test", "port": 18070 },
+    "paths": { "data": "data", "public": "public", "prompts": "config/prompts" },
+    "ai": { "claudeBin": "claude", "timeoutMs": 5000 },
+    "logging": { "level": "silent", "access": false }
+}

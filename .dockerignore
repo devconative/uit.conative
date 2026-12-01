@@ -1,0 +1,9 @@
+.git
+.superpowers
+.claude
+docs
+**/node_modules
+**/dist
+src/data
+src/config/token-info.json
+src/config/nexon-info.json

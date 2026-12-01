@@ -1,0 +1,90 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import type { Env, LoadEnvOptions } from '../interfaces';
+
+type Shape = { [key: string]: 'string' | 'number' | 'boolean' | Shape };
+
+const CONFIG_SHAPE: Shape = {
+    server: { nodeEnv: 'string', port: 'number' },
+    paths: { data: 'string', public: 'string', prompts: 'string' },
+    ai: { claudeBin: 'string', timeoutMs: 'number' },
+    logging: { level: 'string', access: 'boolean' }
+};
+const TOKEN_SHAPE: Shape = { claudeCodeOauthToken: 'string' };
+const NEXON_SHAPE: Shape = { apiKey: 'string' };
+
+const RUNTIME_FILE = 'config/runtime.json';
+const TOKEN_FILE = 'config/token-info.json';
+const NEXON_FILE = 'config/nexon-info.json';
+
+type Json = { [key: string]: unknown };
+
+function isObject(value: unknown): value is Json {
+    return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function readJson(file: string): Json {
+    const parsed: unknown = JSON.parse(readFileSync(resolve(process.cwd(), file), 'utf8'));
+    if (!isObject(parsed)) throw new Error(`${file}: 최상위가 객체가 아닙니다`);
+    return parsed;
+}
+
+function deepMerge(base: Json, overlay: Json): Json {
+    const result: Json = { ...base };
+    for (const [key, value] of Object.entries(overlay)) {
+        const current = result[key];
+        result[key] = isObject(current) && isObject(value) ? deepMerge(current, value) : value;
+    }
+    return result;
+}
+
+function validate(value: unknown, shape: Shape, where: string): void {
+    if (!isObject(value)) throw new Error(`${where}: 객체여야 합니다`);
+    for (const key of Object.keys(value)) {
+        if (!(key in shape)) throw new Error(`${where}: 모르는 키 ${key}`);
+    }
+    for (const [key, expected] of Object.entries(shape)) {
+        const actual = value[key];
+        const path = `${where}.${key}`;
+        if (actual === undefined) throw new Error(`${path}: 키가 없습니다`);
+        if (typeof expected === 'string') {
+            if (typeof actual !== expected) throw new Error(`${path}: ${expected}이어야 합니다`);
+        } else {
+            validate(actual, expected, path);
+        }
+    }
+}
+
+function readSecret<T>(file: string, shape: Shape): T | null {
+    if (!existsSync(resolve(process.cwd(), file))) return null;
+    const secret = readJson(file);
+    validate(secret, shape, file);
+    return secret as T;
+}
+
+export function loadEnv(options: LoadEnvOptions = {}): Env {
+    let merged = readJson(options.runtimeBase ?? RUNTIME_FILE);
+    if (options.runtime) merged = deepMerge(merged, readJson(options.runtime));
+    validate(merged, CONFIG_SHAPE, 'runtime');
+
+    const token = options.runtimeBase ? null : readSecret<{ claudeCodeOauthToken: string }>(TOKEN_FILE, TOKEN_SHAPE);
+    const nexon = options.runtimeBase ? null : readSecret<{ apiKey: string }>(NEXON_FILE, NEXON_SHAPE);
+    return {
+        ...(merged as unknown as Omit<Env, 'tokens' | 'nexon'>),
+        tokens: { claudeCodeOauthToken: token?.claudeCodeOauthToken ?? null },
+        nexon: { apiKey: nexon?.apiKey ?? null }
+    };
+}
+
+function argValue(argv: string[], name: string): string | undefined {
+    const index = argv.indexOf(name);
+    return index === -1 ? undefined : argv[index + 1];
+}
+
+let cached: Env | null = null;
+
+/** 프로세스 인자(--runtime, --runtime-base)로 한 번만 읽는 운영용 설정. 테스트는 loadEnv를 직접 쓴다. */
+export function getEnv(): Env {
+    cached ??= loadEnv({ runtime: argValue(process.argv, '--runtime'), runtimeBase: argValue(process.argv, '--runtime-base') });
+    return cached;
+}

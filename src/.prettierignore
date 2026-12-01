@@ -1,0 +1,10 @@
+node_modules
+dist
+public
+data
+front
+config/*.json
+!config/runtime.json
+!config/runtime.test.json
+!config/*.example.json
+package-lock.json
