@@ -9,7 +9,7 @@
   - 구현 계획 `docs/superpowers/plans/2026-12-01-uit.md`(Task 1~8)
   - 롤 데이터 소스 조사 `docs/research/2026-12-01-lol-patch-sources.md`
   - 문서 목록·결정 이력 `docs/README.md`
-- 지금 상태(2026-12-01): Task 1(뼈대)·Task 2(스케줄러·잠금·Claude CLI 호출)·Task 3(LoL 파서·방향 규칙)·Task 4(`lol-patch` 수집 작업)·Task 5(`maple-sunday` 수집 작업)·Task 6(GET API)·Task 7(웹: 카드 둘, 정적 서빙)·Task 8 1단계(Dockerfile·compose) 완료. 다음은 Task 8 2단계(운영자: 비밀 파일 배치·Tunnel·첫 수집 확인, `docs/backlog.md`)와 그 뒤 `main` 병합. 넥슨 Open API 키가 아직 없어 `maple-sunday`는 "넥슨 API 키 없음"으로 실패하며(정상), 테스트 픽스처는 문서 모양으로 만든 것입니다.
+- 지금 상태(2026-12-01): Task 1(뼈대)·Task 2(스케줄러·잠금·Claude CLI 호출)·Task 3(LoL 파서·방향 규칙)·Task 4(`lol-patch` 수집 작업)·Task 5(`maple-sunday` 수집 작업)·Task 6(GET API)·Task 7(웹: 카드 둘, 정적 서빙)·Task 8 1단계(Dockerfile·compose) 완료. 구현은 끝났고, 다음은 운영자 작업입니다 — `docs/backlog.md`의 "운영자가 할 일 (순서대로)"를 따릅니다(그 뒤 `main` 병합). 넥슨 Open API 키가 아직 없어 `maple-sunday`는 "넥슨 API 키 없음"으로 실패하며(정상), 테스트 픽스처는 문서 모양으로 만든 것입니다.
 
 ## 작업 규칙
 
@@ -44,7 +44,7 @@
 
 - 이미지 하나(`Dockerfile`, 3단계: `claude` CLI를 고정 버전·SHA256 검증으로 받기 → 빌드 → `node:26.4.0-slim` 실행 이미지, 비root `node`, `WORKDIR /app/src`)를 `compose.yaml`의 `web`(기본 CMD `node dist/bin/www.js`)과 `scheduler`(`node dist/bin/scheduler.js`)가 씁니다. `src/config`는 이미지에 넣지 않고 읽기 전용으로 마운트합니다(비밀 파일 포함). 자세한 것은 `docs/reference.md` "Docker".
 - 컨테이너 `web`(`127.0.0.1:8070`)·`scheduler`. 기동·배포는 운영자 맥의 운영 스크립트가 합니다(저장소 밖). 반영은 `main` 병합 뒤 웹·스케줄러를 각각 다시 만듭니다. 스케줄러는 다시 뜰 때 작업이 한 번 돌고 Claude를 부를 수 있습니다.
-- 운영자 작업: Cloudflare Tunnel `uit.conative.dev → http://127.0.0.1:8070`, 넥슨 Open API 키 발급, 비밀 파일 배치(권한 600).
+- 운영자 작업: `docs/backlog.md`의 "운영자가 할 일 (순서대로)" 참고.
 
 ## 검증 (완료라고 말하기 전에)
 

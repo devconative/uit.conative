@@ -3,7 +3,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'no
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type { ChampionVerdict, LolPatchData } from '../interfaces';
+import type { ChampionVerdict, LolPatchAttempts, LolPatchData } from '../interfaces';
 import { championKeys } from '../modules/lol/ddragon';
 import { parsePatchList } from '../modules/lol/parse';
 import { loadLolConfig } from '../modules/lol/rules';
@@ -166,6 +166,56 @@ describe('lol-patch 작업', () => {
         await runLolPatch(deps(agree()));
         expect(stored().patch.version).toBe('26.23');
         expect(calls.claude).toHaveLength(1);
+    });
+
+    describe('Claude 시도 상한', () => {
+        const MAX = config.maxClaudeAttemptsPerVersion;
+        const attemptsFile = (): LolPatchAttempts => JSON.parse(readFileSync(join(dir, 'lol-patch-attempts.json'), 'utf8')) as LolPatchAttempts;
+        const failing = { claude: () => Promise.reject(new Error('Claude 응답이 JSON이 아닙니다')) };
+
+        it('Claude가 실패하면 시도 횟수가 오른다(호출 전에 기록)', async () => {
+            await expect(runLolPatch(deps(agree(), failing))).rejects.toThrow(/JSON/);
+            expect(attemptsFile()).toEqual({ version: '26.23', attempts: 1 });
+            await expect(runLolPatch(deps(agree(), failing))).rejects.toThrow(/JSON/);
+            expect(attemptsFile()).toEqual({ version: '26.23', attempts: 2 });
+        });
+
+        it('상한에 닿으면 Claude를 부르지 않고 던진다', async () => {
+            writeFileSync(join(dir, 'lol-patch-attempts.json'), JSON.stringify({ version: '26.23', attempts: MAX }));
+            await expect(runLolPatch(deps(agree()))).rejects.toThrow(`Claude 시도 상한(${MAX}회) — 수동 재처리 필요`);
+            expect(calls.claude).toHaveLength(0);
+            expect(existsSync(join(dir, 'lol-patch.json'))).toBe(false);
+            expect(attemptsFile().attempts).toBe(MAX);
+        });
+
+        it('상한까지 실패한 뒤 다음 실행은 Claude 없이 던진다', async () => {
+            for (let i = 0; i < MAX; i++) await expect(runLolPatch(deps(agree(), failing))).rejects.toThrow(/JSON/);
+            await expect(runLolPatch(deps(agree()))).rejects.toThrow(/시도 상한/);
+            expect(calls.claude).toHaveLength(0);
+        });
+
+        it('다른 버전이면 횟수를 새로 센다', async () => {
+            writeFileSync(join(dir, 'lol-patch-attempts.json'), JSON.stringify({ version: '26.22', attempts: MAX }));
+            await runLolPatch(deps(agree()));
+            expect(calls.claude).toHaveLength(1);
+            expect(attemptsFile()).toEqual({ version: '26.23', attempts: 1 });
+        });
+
+        it('성공 경로는 그대로 저장한다', async () => {
+            await runLolPatch(deps(agree()));
+            expect(stored().patch.version).toBe('26.23');
+        });
+
+        it('저장된 버전과 같아 일찍 끝나면 횟수를 건드리지 않는다', async () => {
+            writeFileSync(
+                join(dir, 'lol-patch.json'),
+                JSON.stringify({ updatedAt: 'u', patch: { version: '26.23', title: 't', url: 'u', publishedAt: 'p', champions: [] } })
+            );
+            writeFileSync(join(dir, 'lol-patch-attempts.json'), JSON.stringify({ version: '26.23', attempts: MAX }));
+            await runLolPatch(deps(agree()));
+            expect(calls.claude).toHaveLength(0);
+            expect(attemptsFile()).toEqual({ version: '26.23', attempts: MAX });
+        });
     });
 
     describe('실패하면 던지고 쓰지 않는다', () => {

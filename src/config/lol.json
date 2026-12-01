@@ -3,5 +3,6 @@
     "ambiguousWords": ["감소", "증가"],
     "patchListUrl": "https://www.leagueoflegends.com/ko-kr/news/tags/patch-notes/",
     "patchUrlPattern": "patch-\\d+-\\d+-notes/?$",
-    "ddragonBaseUrl": "https://ddragon.leagueoflegends.com"
+    "ddragonBaseUrl": "https://ddragon.leagueoflegends.com",
+    "maxClaudeAttemptsPerVersion": 3
 }

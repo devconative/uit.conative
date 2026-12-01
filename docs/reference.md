@@ -77,7 +77,7 @@ src/
 
 1. 목록(`lol.json` `patchListUrl`)을 받아 `parsePatchList` → **`pickLatestPatch`**: URL 경로가 `patchUrlPattern`(정규식, 기본 `patch-\d+-\d+-notes/?$`)에 맞는 첫 항목. 제목은 `26.21 패치 노트`·`[#1] 14.20 패치노트(수정)`처럼 제각각이고 `2025.S1.2` 같은 다른 글이 섞여 있어, 슬러그 쪽이 더 안정적이라 이를 씁니다. 맞는 글이 없으면 던짐.
 2. 본문을 받아 `parsePatchArticle`. **저장된 `lol-patch.json`의 `patch.version`과 같으면 Claude도 쓰기도 없이 끝**(구독 사용량 보호). 챔피언 0명이면 던짐(페이지 구조 변경).
-3. 챔피언마다 `lineDirection`·`championVerdict`로 `ruleVerdict`를 구해 **Claude를 패치당 1회** 부릅니다(재실행은 `version`이 바뀔 때만).
+3. 챔피언마다 `lineDirection`·`championVerdict`로 `ruleVerdict`를 구한 뒤, **시도 상한을 확인하고**(`data/lol-patch-attempts.json`의 `{ version, attempts }`, 버전이 바뀌면 0부터) 횟수를 **먼저 1 올려 저장한 다음** Claude를 부릅니다(호출 중 프로세스가 죽어도 센다). `attempts`가 `lol.json`의 `maxClaudeAttemptsPerVersion`에 이미 닿았으면 Claude를 부르지 않고 `Claude 시도 상한(N회) — 수동 재처리 필요`로 던집니다(`/api/status`에 남음). 성공하면 `lol-patch.json`이 저장돼 같은 버전은 2단계에서 일찍 끝나므로 attempts 파일은 그대로 둡니다.
 4. Data Dragon `championKeys`(최신 버전 `ko_KR/champion.json`의 한국어 `name` → `id`)로 `key`를 붙입니다. 못 맞춘 이름은 `key: null`. **Data Dragon 요청이 실패하면 작업 실패가 아니라** 로그만 남기고 모든 `key`를 `null`로 저장합니다(아이콘 없이 이름만).
 5. `data/lol-patch.json`을 임시 파일 + rename으로 씁니다. `updatedAt`은 실행 시각, `patch.url`은 목록의 글 URL, `title`·`publishedAt`·`version`은 본문에서.
 
@@ -85,8 +85,8 @@ src/
 - **`decidedBy`**: `ruleVerdict`가 있고 Claude의 `change`와 같을 때만 `'rule'`, 그 외(규칙 `null`이거나 Claude가 다르게 판정)는 `'llm'`. 규칙이 있는데 다르면 `[lol-patch] 규칙 buff ≠ Claude adjust: 이름`을 로그에 남깁니다. 최종 `change`는 항상 Claude 값.
 - **`changes`**: `[{ text, direction }]` — `text`는 원문 줄 그대로, `direction`은 `lineDirection` 결과(`up|down|mixed|null`). `context`는 파서가 뽑은 원문 설명.
 - **실패 조건 요약**(모두 던짐, 쓰지 않음): 목록에 패치 글 없음·페이지 구조 변경(`__NEXT_DATA__`·본문 없음)·챔피언 0명·Claude 토큰 없음/CLI 실패/깨진 JSON/검증 실패. HTTP 실패도 마찬가지(Data Dragon만 예외).
-- **Claude 사용량**: 새 패치 1개당 1회. 같은 버전은 3시간마다 돌아도 목록·본문 요청만 하고 Claude는 부르지 않습니다. 스케줄러가 다시 뜰 때도 저장된 버전이 같으면 부르지 않습니다. 단, 검증에 실패한 패치는 저장되지 않아 다음 주기에 다시 부릅니다.
-- **판정이 틀렸을 때 다시 처리하기**: 같은 버전은 다시 처리하지 않으므로, 운영 데이터 볼륨의 `data/lol-patch.json`을 지우고 `docker compose exec scheduler node dist/bin/scheduler.js run lol-patch`를 실행합니다(Claude를 한 번 부름). 그때까지 카드는 "아직 패치 정보가 없어요" 안내로 보입니다. 프롬프트·규칙을 고쳤다면 먼저 배포한 뒤에 합니다.
+- **Claude 사용량**: 새 패치 1개당 1회. 같은 버전은 3시간마다 돌아도 목록·본문 요청만 하고 Claude는 부르지 않습니다. 스케줄러가 다시 뜰 때도 저장된 버전이 같으면 부르지 않습니다. 단, 검증·CLI 실패로 저장되지 못한 패치는 다음 주기에 다시 부르되 **버전당 최대 `maxClaudeAttemptsPerVersion`회(기본 3)**까지이며, 넘으면 수동 재처리 전까지 부르지 않습니다.
+- **판정이 틀렸을 때 다시 처리하기**: 같은 버전은 다시 처리하지 않으므로, 운영 데이터 볼륨의 `data/lol-patch.json`과 `data/lol-patch-attempts.json`을 둘 다 지우고(상한에 닿아 멈춘 경우에도 같은 절차, 상한을 올리려면 `lol.json`의 `maxClaudeAttemptsPerVersion`을 고쳐 배포) `docker compose exec scheduler node dist/bin/scheduler.js run lol-patch`를 실행합니다(Claude를 한 번 부름). 그때까지 카드는 "아직 패치 정보가 없어요" 안내로 보입니다. 프롬프트·규칙을 고쳤다면 먼저 배포한 뒤에 합니다.
 - **테스트** `test/lol-patch-job.test.ts`: 26.23 픽스처, 가짜 `fetchText`·`fetchJson`·`claude`(가짜 Claude는 받은 검증기를 자기 응답에 실제로 돌림). 실제 CLI·네트워크는 부르지 않습니다.
 
 ## `maple-sunday` 수집 작업 (`modules/collector/jobs/maple-sunday.ts`, 순수 추출 `modules/maple/sunday.ts`)

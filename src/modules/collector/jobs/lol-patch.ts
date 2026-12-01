@@ -1,4 +1,4 @@
-import type { ChampionChange, LolConfig, LolPatchData, PatchListItem } from '../../../interfaces';
+import type { ChampionChange, LolConfig, LolPatchAttempts, LolPatchData, PatchListItem } from '../../../interfaces';
 import { getEnv, isObject } from '../../env';
 import { championKeys } from '../../lol/ddragon';
 import { championVerdict, lineDirection } from '../../lol/direction';
@@ -69,6 +69,12 @@ export async function runLolPatch(deps: LolPatchDeps): Promise<void> {
         changes: champion.changes,
         ruleVerdict: verdicts.get(champion.name) ?? null
     }));
+    const previous = readData<LolPatchAttempts>('lol-patch-attempts', deps.dataDir);
+    const attempts = previous?.version === article.version ? previous.attempts : 0;
+    if (attempts >= deps.config.maxClaudeAttemptsPerVersion) {
+        throw new Error(`Claude 시도 상한(${deps.config.maxClaudeAttemptsPerVersion}회) — 수동 재처리 필요`);
+    }
+    writeData<LolPatchAttempts>('lol-patch-attempts', { version: article.version, attempts: attempts + 1 }, deps.dataDir);
     const output = await deps.claude(JSON.stringify({ champions: input }), isClaudeOutput(names));
     const decided = new Map(output.champions.map((champion) => [champion.name, champion]));
 

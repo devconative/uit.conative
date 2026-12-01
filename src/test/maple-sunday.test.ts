@@ -42,7 +42,8 @@ describe('extractBenefits·findSunday', () => {
         expect(findSunday(LIST.event_notice, config.keyword, new Date('2026-12-01T03:00:00.000Z'))).toBeNull();
     });
     it('목요일(금요일 공휴일) 저녁에 공개된 이번 주말 공지를 고른다', () => {
-        expect(findSunday(LIST.event_notice, config.keyword, new Date('2026-11-26T10:00:00.000Z'))?.notice_id).toBe(1421);
+        const thursday = LIST.event_notice.map((n) => (n.notice_id === 1421 ? { ...n, date: '2026-11-26T19:00+09:00' } : n));
+        expect(findSunday(thursday, config.keyword, new Date('2026-11-26T10:00:00.000Z'))?.notice_id).toBe(1421);
     });
     it('종료 전인 공지가 둘이면 date가 최근인 것을 고른다', () => {
         const older: NoticeEvent = { ...LIST.event_notice[1]!, notice_id: 1, date: '2026-11-20T10:00+09:00' };

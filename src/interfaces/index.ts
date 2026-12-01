@@ -14,7 +14,7 @@ export interface LoadEnvOptions {
     runtimeBase?: string;
 }
 
-export type DataName = 'lol-patch' | 'maple-sunday' | 'status';
+export type DataName = 'lol-patch' | 'lol-patch-attempts' | 'maple-sunday' | 'status';
 
 export interface JobStatus {
     lastRunAt: string;
@@ -84,6 +84,8 @@ export interface LolConfig extends LolRules {
     patchUrlPattern: string;
     /** Data Dragon 기준 URL(끝 `/` 없음) */
     ddragonBaseUrl: string;
+    /** 같은 패치 버전에서 Claude를 부를 수 있는 최대 횟수(검증·CLI 실패 포함). 넘으면 수동 재처리 전까지 부르지 않는다 */
+    maxClaudeAttemptsPerVersion: number;
 }
 
 export type ChampionChange = ChampionVerdict | 'adjust';
@@ -98,6 +100,12 @@ export interface LolChampion {
     summary: string;
     context: string;
     changes: { text: string; direction: LineDirection | null }[];
+}
+
+/** `data/lol-patch-attempts.json`. 패치 버전별 Claude 호출 시도 횟수 */
+export interface LolPatchAttempts {
+    version: string;
+    attempts: number;
 }
 
 /** `data/lol-patch.json` */
