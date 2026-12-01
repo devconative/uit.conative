@@ -1,0 +1,10 @@
+.eventTitle {
+    margin: 0 0 8px;
+    font-weight: 600;
+}
+
+.benefits {
+    margin: 0 0 10px;
+    padding-left: 18px;
+    overflow-wrap: anywhere;
+}

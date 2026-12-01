@@ -2,7 +2,7 @@ node_modules
 dist
 public
 data
-front
+front/node_modules
 config/*.json
 test/fixtures/lol
 !config/runtime.json

@@ -1,3 +1,4 @@
+import { resolve } from 'node:path';
 import express, { type Express } from 'express';
 import type { Env } from './interfaces';
 import { createAccessLog } from './modules/access-log';
@@ -17,6 +18,14 @@ export function createApp(env: Env = getEnv()): Express {
     app.use('/api', createStatusRouter(env.paths.data));
     app.use('/api', createLolRouter(env.paths.data, env.api.cacheMaxAgeSec));
     app.use('/api', createMapleRouter(env.paths.data, env.api.cacheMaxAgeSec));
+    app.use('/api', (_req, res) => {
+        res.status(404).json({ error: 'not found' });
+    });
+    const publicDir = resolve(process.cwd(), env.paths.public);
+    app.use(express.static(publicDir));
+    app.get('*', (_req, res) => {
+        res.sendFile(resolve(publicDir, 'index.html'));
+    });
     app.use(createErrorHandler(logger));
     return app;
 }

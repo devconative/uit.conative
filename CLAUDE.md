@@ -9,7 +9,7 @@
   - 구현 계획 `docs/superpowers/plans/2026-12-01-uit.md`(Task 1~8)
   - 롤 데이터 소스 조사 `docs/research/2026-12-01-lol-patch-sources.md`
   - 문서 목록·결정 이력 `docs/README.md`
-- 지금 상태(2026-12-01): Task 1(뼈대)·Task 2(스케줄러·잠금·Claude CLI 호출)·Task 3(LoL 파서·방향 규칙)·Task 4(`lol-patch` 수집 작업)·Task 5(`maple-sunday` 수집 작업)·Task 6(GET API) 완료. 다음은 계획의 Task 7(웹). 넥슨 Open API 키가 아직 없어 `maple-sunday`는 "넥슨 API 키 없음"으로 실패하며(정상), 테스트 픽스처는 문서 모양으로 만든 것입니다.
+- 지금 상태(2026-12-01): Task 1(뼈대)·Task 2(스케줄러·잠금·Claude CLI 호출)·Task 3(LoL 파서·방향 규칙)·Task 4(`lol-patch` 수집 작업)·Task 5(`maple-sunday` 수집 작업)·Task 6(GET API)·Task 7(웹: 카드 둘, 정적 서빙) 완료. 다음은 계획의 Task 8(Docker·운영). 넥슨 Open API 키가 아직 없어 `maple-sunday`는 "넥슨 API 키 없음"으로 실패하며(정상), 테스트 픽스처는 문서 모양으로 만든 것입니다.
 
 ## 작업 규칙
 

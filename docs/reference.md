@@ -102,4 +102,14 @@ Task 2에서 추가: `bin/scheduler.ts`, `modules/scheduler/{index,lock,config}.
 
 `key`는 Data Dragon 챔피언 id(아이콘 URL용)이고 못 맞추면 `null`입니다. 수집이 실패하면 이전 파일이 그대로라 응답도 이전 값입니다(`updatedAt`으로 신선도 확인). 응답에 쓰는 캐시 초는 `src/config/runtime.json`의 `api.cacheMaxAgeSec`. CORS는 두지 않습니다(앱은 네이티브, 웹은 같은 출처).
 
-GET 외 메서드는 404입니다. 정적 파일·SPA는 Task 7에서 붙입니다.
+GET 외 메서드는 404입니다. `/api` 아래 없는 경로는 404 JSON(`{ "error": "not found" }`), `/api` 밖 GET은 `paths.public`(`src/public`)의 정적 파일, 없으면 `index.html`(SPA)입니다.
+
+## 웹 (`src/front`, Task 7)
+
+- 별도 `package.json`(React 19.3.1, Vite 8.4.0, `@vitejs/plugin-react` 6.3.0, TypeScript 5.9.3, 모두 정확한 버전 고정). 구조: `src/{main,App,api,format}.ts(x)`, `src/styles/{tokens,global}.css`, `src/sections/{LolPatch,MapleSunday}/`, `src/components/{Card,Disclaimer}`.
+- 타입은 `@interfaces` 별칭(`../interfaces/index.ts`, vite alias + tsconfig paths)으로 백엔드와 공유합니다.
+- 명령: `npm run build:front`(= `front`에서 `tsc -b --force && vite build`, 결과는 git 제외 `src/public/`), `npm run dev:front`(Vite 개발 서버, `/api`는 `config/runtime.json`의 포트로 프록시하므로 웹 서버를 먼저 띄움). 프론트 검사는 `cd src/front && npx tsc -b --force`(ESLint는 백엔드만, Prettier는 둘 다).
+- 테마: `styles/tokens.css`의 CSS 변수만 씁니다. 어두운 값이 기본, `@media (prefers-color-scheme: light)`가 덮어씁니다(수동 전환 없음). 상향 `--color-buff`·하향 `--color-nerf`·조정 `--color-adjust` + 각 `-bg`. 작은 글자 대비는 모두 4.5:1 이상(밝은 테마 최저: 상향 글자/칩 배경 4.78).
+- 칩은 `<button aria-expanded>`, 기호(▲▼●)와 글자 라벨을 함께 씁니다. 한 번에 한 챔피언만 펼쳐 요약 + 원문 변경 줄(`changes[].text`)을 보여 줍니다.
+- 아이콘: API에 Data Dragon 버전이 없어 브라우저가 `https://ddragon.leagueoflegends.com/api/versions.json`(CORS 허용)을 페이지당 한 번 받아 `cdn/<최신>/img/champion/<key>.png`를 만듭니다. `key`가 `null`이거나 버전·이미지 요청이 실패하면 이름만 보입니다. 버전 없는 CDN 경로는 정사각 아이콘에는 없음(타일은 접속 불가, 로딩 이미지만 200).
+- 날짜는 `Asia/Seoul`로 표시(`M.DD`, 썬데이는 `M.DD(요일)`, 시작·끝이 같은 날이면 하루만).

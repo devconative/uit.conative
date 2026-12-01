@@ -7,8 +7,7 @@
 - [x] Task 4: `lol-patch` 수집 작업(패치당 Claude 1회 검사·요약, Data Dragon `key` 매핑까지 포함해 `data/lol-patch.json` 저장).
 - [x] Task 5: `maple-sunday` 수집 작업(넥슨 Open API `notice-event`, 본문 `li` 규칙 추출 + 비면 Claude). 남음: 실제 응답으로 픽스처 교체(키 발급 뒤)
 - [x] Task 6: `GET /api/lol/patch`·`/api/maple/sunday`(없으면 빈 응답, 짧은 `Cache-Control`)
-- 나중에: 챔피언 아이콘 표시(`key` 매핑은 Task 4에서 이미 저장됨, 웹 Task 7에서)
-- Task 7: 웹(React + Vite) — 카드 둘, 정적 서빙·SPA, 출처 고지
+- [x] Task 7: 웹(React + Vite) — 카드 둘, 정적 서빙·SPA, 출처 고지, 챔피언 아이콘(`key` 있을 때)
 - Task 8: Dockerfile·compose, 운영 시작
 
 ## 운영자 작업
