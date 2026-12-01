@@ -4,6 +4,9 @@
 docs
 **/node_modules
 **/dist
+src/public
 src/data
 src/config/token-info.json
 src/config/nexon-info.json
+Dockerfile
+compose.yaml

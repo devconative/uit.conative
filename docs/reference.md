@@ -17,14 +17,15 @@ Task 2에서 추가: `bin/scheduler.ts`, `modules/scheduler/{index,lock,config}.
 
 ## 명령(`src/`에서)
 
-| 명령                | 뜻                                  |
-| ------------------- | ----------------------------------- |
-| `npm run dev`       | tsx watch로 웹 서버                 |
-| `npm start`         | 웹 서버                             |
-| `npm run lint`      | ESLint(flat config) + Prettier 검사 |
-| `npm run format`    | Prettier 적용                       |
-| `npm test`          | vitest                              |
-| `npm run typecheck` | `tsc -p . --noEmit`                 |
+| 명령                | 뜻                                                                                                                                      |
+| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `npm run dev`       | tsx watch로 웹 서버                                                                                                                     |
+| `npm start`         | 웹 서버                                                                                                                                 |
+| `npm run lint`      | ESLint(flat config) + Prettier 검사                                                                                                     |
+| `npm run format`    | Prettier 적용                                                                                                                           |
+| `npm test`          | vitest                                                                                                                                  |
+| `npm run typecheck` | `tsc -p . --noEmit`                                                                                                                     |
+| `npm run build`     | 백엔드를 `tsc -p tsconfig.build.json`으로 `dist/`에(테스트 제외). 실행은 `src/`에서 `node dist/bin/www.js`·`node dist/bin/scheduler.js` |
 
 ## 설정 로드
 
@@ -113,3 +114,28 @@ GET 외 메서드는 404입니다. `/api` 아래 없는 경로는 404 JSON(`{ "e
 - 칩은 `<button aria-expanded>`, 기호(▲▼●)와 글자 라벨을 함께 씁니다. 한 번에 한 챔피언만 펼쳐 요약 + 원문 변경 줄(`changes[].text`)을 보여 줍니다.
 - 아이콘: API에 Data Dragon 버전이 없어 브라우저가 `https://ddragon.leagueoflegends.com/api/versions.json`(CORS 허용)을 페이지당 한 번 받아 `cdn/<최신>/img/champion/<key>.png`를 만듭니다. `key`가 `null`이거나 버전·이미지 요청이 실패하면 이름만 보입니다. 버전 없는 CDN 경로는 정사각 아이콘에는 없음(타일은 접속 불가, 로딩 이미지만 200).
 - 날짜는 `Asia/Seoul`로 표시(`M.DD`, 썬데이는 `M.DD(요일)`, 시작·끝이 같은 날이면 하루만).
+
+## Docker (`Dockerfile`, `compose.yaml`, Task 8)
+
+이미지 3단계. 실행 시 경로는 모두 `process.cwd()`(`/app/src`) 기준이라 `dist/`가 아니라 `config/`·`data/`·`public/`·`config/prompts`를 cwd에서 읽는다.
+
+1. `cli`: `node:26.4.0-slim`에서 `claude` CLI 바이너리를 `https://downloads.claude.ai/claude-code-releases/<버전>/<플랫폼>/claude`로 받고, 같은 위치의 `manifest.json`(`platforms["<플랫폼>"].checksum`)의 SHA256과 `sha256sum -c`로 맞춘다. 플랫폼은 `dpkg --print-architecture`로 `linux-x64`(amd64)·`linux-arm64`(arm64)를 고른다(BuildKit·구형 빌더 모두 동작). 고정 버전 `CLAUDE_VERSION=2.1.330`(2026-12-01 기준 `stable` 채널).
+2. `build`: `src`·`src/front`에서 `npm ci` → `npm run build:front`(→ `public/`) → `npm run build`(→ `dist/`) → `npm prune --omit=dev`. 새 패키지 없음.
+3. 실행: `node:26.4.0-slim` + CLI(`/usr/local/bin/claude`) + `package.json`·`node_modules`(운영 의존성)·`dist`·`public`. 비root `node`(uid 1000), `NODE_ENV=production`, `data/`는 `node` 소유로 미리 만들어 둔다. `src/config`·비밀 파일은 넣지 않는다(`.dockerignore`도 제외). 기본 CMD는 web.
+
+**Claude CLI 버전 올리기**: `curl -s https://downloads.claude.ai/claude-code-releases/stable`로 버전을 확인하고, `Dockerfile`의 `ARG CLAUDE_VERSION`만 바꾼 뒤 다시 빌드한다(체크섬은 빌드 중 manifest에서 가져와 검증하므로 따로 적지 않는다). 빌드가 끝나면 `docker run --rm <이미지> claude --version`으로 확인한다. 새 CLI가 `src/config/claude.json`의 인자를 받는지는 다음 수집에서 확인한다.
+
+**compose** (`compose.yaml`, 운영 스크립트가 변수를 넘긴다):
+
+| 변수              | 기본값               | 뜻                                                          |
+| ----------------- | -------------------- | ----------------------------------------------------------- |
+| `UIT_PORT`        | `8070`               | 호스트 쪽 웹 포트(`127.0.0.1`에만 연다, 컨테이너 안은 8070) |
+| `UIT_CONFIG_DIR`  | `./src/config`       | `/app/src/config`에 읽기 전용으로 마운트(비밀 파일 포함)    |
+| `UIT_DATA_VOLUME` | `uit-data`           | `/app/src/data`(수집 결과·잠금 파일). 이름 또는 호스트 경로 |
+| `UIT_IMAGE`       | `uit-conative:local` | 이미지 이름                                                 |
+
+- `web`: `127.0.0.1:${UIT_PORT}:8070`, 헬스체크는 node 한 줄로 `GET /api/status`. `scheduler`: 같은 이미지, 명령 `node dist/bin/scheduler.js`, 포트 없음. 둘 다 `init: true`(신호 전달), `restart: unless-stopped`. 토큰은 compose·Dockerfile에 없고 `config/token-info.json`을 코드가 읽어 `claude` 자식 프로세스에만 `CLAUDE_CODE_OAUTH_TOKEN`으로 넘긴다. CLI의 `HOME`은 `/home/node`(쓰기 가능, 컨테이너 안).
+- 빌드·기동: `docker compose build`, `docker compose up -d web`(확인 후) `docker compose up -d scheduler`. 스케줄러는 뜰 때 작업이 한 번 돌아 Claude를 부를 수 있다.
+- 수동 1회 실행: `docker compose exec scheduler node dist/bin/scheduler.js run lol-patch` (**실제로 Claude를 부를 수 있음**, 같은 패치는 다시 처리하지 않음).
+- 웹은 `public/index.html`이 없으면(프론트 미빌드) 시작하지 않고 메시지를 낸다(`bin/www.ts`).
+- 검증된 것: arm64 맥에서 빌드·`claude --version`(2.1.330)·웹 컨테이너 `/api/status` 200 `{"jobs":{}}`·`/` index.html·헬스체크 healthy·`dist/bin/scheduler.js` 로딩. **x64 이미지는 빌드해 보지 않음**(manifest에 `linux-x64` 항목은 있음).

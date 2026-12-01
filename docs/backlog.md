@@ -8,10 +8,13 @@
 - [x] Task 5: `maple-sunday` 수집 작업(넥슨 Open API `notice-event`, 본문 `li` 규칙 추출 + 비면 Claude). 남음: 실제 응답으로 픽스처 교체(키 발급 뒤)
 - [x] Task 6: `GET /api/lol/patch`·`/api/maple/sunday`(없으면 빈 응답, 짧은 `Cache-Control`)
 - [x] Task 7: 웹(React + Vite) — 카드 둘, 정적 서빙·SPA, 출처 고지, 챔피언 아이콘(`key` 있을 때)
-- Task 8: Dockerfile·compose, 운영 시작
+- [x] Task 8 1단계: Dockerfile·compose(로컬 검증 완료)
+- Task 8 2단계: 운영 시작(아래 운영자 작업)
 
 ## 운영자 작업
 
 - Cloudflare Tunnel: `uit.conative.dev → http://127.0.0.1:8070`
 - 넥슨 Open API 키 발급(`nexon-info.json`). 키가 생기면 `notice-event`·`detail` 실제 응답으로 `src/test/fixtures/maple/`을 교체하고 필드 이름·본문 HTML 모양(특히 혜택이 `li`인지)을 확인. 키 값은 어디에도 옮기지 않음
 - 비밀 파일 배치(`src/config/token-info.json`·`nexon-info.json`, 권한 600; 모양은 `*.example.json`)
+- 첫 반영 순서: 운영 스크립트에 앱 등록(`UIT_PORT`·`UIT_CONFIG_DIR`·`UIT_DATA_VOLUME` 전달) → `docker compose build` → `web`만 먼저 올려 `curl 127.0.0.1:8070/api/status`가 200인지 확인 → Tunnel 연결 → `scheduler` 올리기(처음 한 번 Claude 호출) → `/api/status`에서 작업 결과 확인 → 첫 LoL 판정을 **원문 패치노트와 대조** → 이상 없으면 `dev` → `main` 병합·push(운영자 승인)
+- x64 이미지는 빌드해 보지 않았다(운영 맥이 x64면 첫 빌드에서 `claude --version` 확인)

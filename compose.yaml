@@ -1,0 +1,30 @@
+# 포트·경로는 변수로 받는다(기본값은 아래, 운영 스크립트가 넘긴다).
+#   UIT_PORT          호스트 쪽 웹 포트 (127.0.0.1에만 연다)
+#   UIT_CONFIG_DIR    읽기 전용으로 마운트할 설정 폴더 (비밀 파일 포함)
+#   UIT_DATA_VOLUME   수집 결과·잠금 파일을 두는 볼륨 (이름 또는 호스트 경로)
+x-uit: &uit
+    image: ${UIT_IMAGE:-uit-conative:local}
+    build: .
+    init: true
+    restart: unless-stopped
+    volumes:
+        - ${UIT_CONFIG_DIR:-./src/config}:/app/src/config:ro
+        - ${UIT_DATA_VOLUME:-uit-data}:/app/src/data
+
+services:
+    web:
+        <<: *uit
+        ports:
+            - 127.0.0.1:${UIT_PORT:-8070}:8070
+        healthcheck:
+            test: ['CMD', 'node', '-e', "fetch('http://127.0.0.1:8070/api/status').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+            interval: 30s
+            timeout: 5s
+            retries: 3
+            start_period: 10s
+    scheduler:
+        <<: *uit
+        command: ['node', 'dist/bin/scheduler.js']
+
+volumes:
+    uit-data:
