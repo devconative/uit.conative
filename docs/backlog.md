@@ -2,13 +2,19 @@
 
 ## 구현(계획 Task)
 
-구현은 모두 끝났습니다(Task 1~8 1단계, `lol-patch` Claude 시도 상한 포함). 남은 것은 아래 운영자 작업(Task 8 2단계)과 `main` 병합뿐입니다.
+구현은 모두 끝났습니다. 1단계(Task 1~8 1단계, `lol-patch` Claude 시도 상한 포함)는 `main`에 병합됐고, 2단계(시즌 전환 대비·신선도 표시·아이템 변경·이전 패치 하나 보기·카드 추가 가이드, 계획 Task 1~6)와 Task 7 최종 리뷰 수정이 `dev`에 있습니다. 남은 것은 운영자 승인 뒤 `dev` → `main` 병합(0번)과 아래 운영자 작업입니다.
 
 ## 운영자가 할 일 (순서대로)
 
+### 0. `main` 최신화
+
+- **무엇을**: 운영자가 "main 병합해 줘"라고 승인하면 Claude Code가 `dev` → `main`을 병합·push합니다(`git merge --ff-only dev` → `git push -u origin main`, `CLAUDE.md` 규칙). 운영자는 메인 체크아웃(`main`)에서 최신 상태를 받습니다.
+- **명령**: `git pull --ff-only` (메인 체크아웃, `main`)
+- **확인 방법**: `git log main -1`이 `dev`와 같고 `git status`가 깨끗합니다. 그 뒤 메인 체크아웃은 `main`에 두고(컨테이너가 설정을 마운트·이미지를 빌드하는 곳) 파일 수정은 작업 트리에서 합니다.
+
 명령은 저장소 루트(`compose.yaml`이 있는 곳)에서 실행합니다. 비밀 값은 아래 파일 외에는 어디에도 붙여 넣지 않습니다(채팅·문서·로그·명령 인자 포함).
 
-> **알아 둘 점(2단계 Task 4)**: 이미 저장된 26.23(또는 그 이후 저장본)에는 `items`가 없어 웹이 아이템 묶음을 생략합니다. 아이템은 **다음 패치부터** 생기고, 지금 패치에 바로 넣으려면 "틀렸을 때"의 재처리 절차(저장 파일 삭제 후 `run lol-patch`, Claude 1회)를 쓰세요.
+> **알아 둘 점(2단계 Task 4)**: 운영 스케줄러를 2단계 코드로 처음 띄우면(6번) 첫 실행이 현재 최신 패치를 아이템과 함께 저장하므로 별도 재처리는 필요 없습니다. 이미 `items` 없이 저장된 옛 저장본이 있는 운영 볼륨일 때만 웹이 아이템 묶음을 생략하니, 지금 패치에 아이템을 넣고 싶다면 7번 "틀렸을 때"의 재처리 절차(저장 파일 삭제 후 `run lol-patch`, Claude 1회)를 쓰세요.
 
 ### 1. Claude 토큰 만들기
 
@@ -55,21 +61,18 @@
 ### 6. 스케줄러 기동
 
 - **무엇을**: 스케줄러는 뜨자마자 작업(`lol-patch`·`maple-sunday`)을 한 번씩 돌립니다. 현재 LoL 패치를 처음 보므로 **Claude를 한 번 부릅니다**(구독 사용량).
-- **명령**: `docker compose up -d scheduler` → `docker compose logs --tail 50 scheduler`(`[lol-patch] 26.xx 저장: 챔피언 N명`) → `curl -s 127.0.0.1:8070/api/status`
-- **확인 방법**: `lol-patch`에 `lastSuccessAt`이 찍히고 웹 LoL 카드에 챔피언 칩이 보입니다. 넥슨 키가 없으면 `maple-sunday`만 `lastErrorAt`(키 없음)이고 정상입니다.
+- **명령**: `docker compose up -d scheduler` → `docker compose logs --tail 50 scheduler`(`[lol-patch] 26.xx 저장: 챔피언 N명, 아이템 M개`; 아이템이 0개면 그 앞에 "아이템 0개" 경고 한 줄이 더 나옵니다) → `curl -s 127.0.0.1:8070/api/status`
+- **확인 방법**: `lol-patch`에 `lastSuccessAt`이 찍히고 웹 LoL 카드에 챔피언 칩(아이템이 있는 패치라면 아이템 묶음도)이 보이고, 카드 머리에 신선도 줄("n 전 확인")이 보입니다. 넥슨 키가 없으면 `maple-sunday`만 `lastErrorAt`(키 없음)이고 정상입니다.
 - **안 될 때**: "토큰이 없습니다"면 1번(`token-info.json`), CLI·검증 실패면 `lastError`를 봅니다. 같은 패치에서 Claude를 연달아 `maxClaudeAttemptsPerVersion`(기본 3)번 실패하면 "Claude 시도 상한 — 수동 재처리 필요"로 멈추니 원인을 고친 뒤 7번의 재처리 절차를 씁니다. **토큰이 없거나 틀려서 실패한 것도 시도 횟수를 소모합니다**(호출 전에 센다). 토큰을 고친 뒤에는 `data/lol-patch-attempts.json`을 지우고(7번 절차) 다시 실행하세요.
 
 ### 7. 첫 LoL 판정 대조
 
 - **무엇을**: 웹 LoL 카드에서 챔피언마다 상향/하향/조정을 원문 패치노트(카드 아래 "원문 패치노트 보기" 링크)와 대조합니다. 칩을 누르면 그 챔피언의 요약과 원문 변경 줄이 펼쳐집니다.
-- **확인 방법**: 상향·하향·조정이 원문 변경 줄의 방향과 맞으면 통과.
+- **확인 방법**: 상향·하향·조정이 원문 변경 줄의 방향과 맞으면 통과. 아이템이 있는 패치라면 **아이템 칩도 원문 줄과 대조**합니다(가격이 오르면 하향 ▼, 조합식 줄은 판정 불가라 조정이어도 정상).
+- **이전 패치 확인**: 첫 배포에서는 `curl -s 127.0.0.1:8070/api/lol/patch/previous`가 `{"updatedAt":null,"patch":null}`이고 웹에 "이전 패치" 버튼이 **보이지 않는 것이 정상**입니다(직전 패치 저장본이 아직 없음). 다음 새 패치가 저장된 뒤에 "이전 패치 (26.xx)" 버튼이 나타납니다.
 - **틀렸을 때**: 운영 데이터 볼륨의 `data/lol-patch.json`과 `data/lol-patch-attempts.json`을 지우고(**`data/lol-patch-previous.json`은 지우지 않습니다**; 볼륨 이름이면 `docker compose exec scheduler sh -c "rm -f data/lol-patch.json data/lol-patch-attempts.json"`, 호스트 경로면 그 폴더에서 직접) `docker compose exec scheduler node dist/bin/scheduler.js run lol-patch`(Claude를 한 번 부름, 그때까지 LoL 카드는 빈 안내; 스케줄러가 떠 있는 중에 실행해도 안전합니다 — 잠금이 순서대로 실행시킴). 프롬프트·규칙을 고쳤다면 **먼저 배포한 뒤에** 합니다. 어떤 챔피언이 어떻게 틀렸는지 Claude Code에 알려 주면 규칙·프롬프트를 개선합니다. 상한을 더 올리려면 `src/config/lol.json`의 `maxClaudeAttemptsPerVersion`.
 
-### 8. `main` 병합 요청
-
-- **무엇을**: 7번까지 이상이 없으면 Claude Code에 "main 병합해 줘"라고 합니다(`git merge --ff-only dev` + push, `CLAUDE.md` 규칙).
-- **확인 방법**: `git log main -1`이 `dev`와 같고 원격 `main`이 갱신됩니다.
-- **그 뒤**: 메인 체크아웃은 `main`에 두고(컨테이너가 설정을 마운트·이미지를 빌드하는 곳) 파일 수정은 작업 트리에서 합니다. 운영자는 반영 때마다 `docker compose build` 후 `web`·`scheduler`를 각각 다시 만듭니다(`docker compose up -d --force-recreate web scheduler`). 스케줄러는 다시 뜰 때 작업이 한 번 돌고 Claude를 부를 수 있습니다.
+운영 중 반영 방법: 파일 수정은 작업 트리에서 하고 `main` 병합 뒤 운영자가 `docker compose build` 후 `web`·`scheduler`를 각각 다시 만듭니다(`docker compose up -d --force-recreate web scheduler`). 스케줄러는 다시 뜰 때 작업이 한 번 돌고 Claude를 부를 수 있습니다.
 
 ## 운영자가 정할 것
 
@@ -80,7 +83,7 @@
 ## Claude Code에 맡길 수 있는 것
 
 - `dev`를 origin에 push.
-- `main` 병합(8번).
+- `main` 병합(0번).
 - 넥슨 키 발급 뒤 실제 응답으로 픽스처·필드 확인(2번).
 - 운영 맥이 Intel(x64)이면 x64 이미지 확인: arm64에서만 검증했습니다. 비대화형 세션에서 x64 빌드를 시도했을 때 Docker Desktop 키체인 접근이 막혀 못 했으니, 필요하면 대화형 터미널에서 `docker buildx build --platform linux/amd64 .`를 실행해 보세요(첫 빌드에서 `claude --version`도 확인).
 
@@ -89,3 +92,10 @@
 - 2026-12-02: 2026 시즌 첫 패치 26.1(`patch-26-1-notes`, 챔피언 34명·변경 103줄)을 파서·방향 규칙으로 통과(파서 변경 없음). 목록 필터가 26.x·25.x는 잡고 `2025.S1.x`는 건너뜀. 26.24는 아직 목록에 없음(나오면 목록 맨 앞에서 잡힘).
 - 2026-12-01: 실제 Riot ko-kr 패치 목록·26.23 글을 Claude 없이 파싱해 통과(챔피언 13명, 변경 줄 25개, 규칙으로 판정 못 한 줄 4개).
 - arm64 이미지 빌드, 컨테이너 안 `claude` CLI 2.1.330 실행, 웹 컨테이너 healthy.
+
+## 후보 / 알아 둘 점
+
+- **27.1(2027년 1월 초) 시즌 첫 패치에서 아이템 절 구조 재확인**: 26.1은 아이템 절이 `#patch-items`가 아니라 `patch-new-items` 같은 `h4` 구조라 아이템이 0개로 저장됐습니다(작업은 정상 저장하고 "아이템 0개" 경고 로그 한 줄). 27.1이 나오면 로그·웹에서 `items`가 `[]`인지 확인하고, `[]`이면 먼저 파서(`src/modules/lol/parse.ts`)를 고친 뒤(새 픽스처 + 테스트) 배포하고 그 패치를 재처리합니다(7번 "틀렸을 때": `lol-patch.json`·`lol-patch-attempts.json` 삭제 → `run lol-patch`, `lol-patch-previous.json`은 유지).
+- **같은 이름이 한 목록에 둘이면 상한까지 실패**: 파싱 결과에 같은 이름이 중복되면(챔피언·아이템 공통) Claude 응답 검증이 매번 실패해 `maxClaudeAttemptsPerVersion`을 다 쓰고 "Claude 시도 상한" 메시지로 멈추며, 아이템 절의 이상 하나가 챔피언 갱신까지 막습니다. 아직 실제로 나온 적은 없습니다. 증상은 같은 검증 실패 `lastError`가 3회 이어진 뒤 상한 메시지, 복구는 원문과 파서 결과를 확인해 파서를 고친 뒤 7번 재처리 절차입니다.
+- **알려진 한계(그대로 둠)**: 아이템 블록에서 첫 `.change-title` 앞의 줄은 조용히 버려집니다(던지면 챔피언 갱신까지 막혀서).
+- **알려진 한계(그대로 둠)**: 26.1처럼 본문 `title`이 영어(`Patch 26.1 Notes`)인 패치가 있어 API `patch.title`이 영어로 나갈 수 있습니다(웹은 `version`만 사용, 앱이 `patch.title`을 쓴다면 알려야 함).

@@ -7,11 +7,11 @@
 - 시작 문서(먼저 읽기):
   - 설계 `docs/superpowers/specs/2026-12-01-uit-design.md`(구조와 규칙 절이 이 프로젝트의 작업 방식)
   - 구현 계획 `docs/superpowers/plans/2026-12-01-uit.md`(Task 1~8)
-  - 2단계 계획 `docs/superpowers/plans/2026-12-02-uit-phase2.md`(Task 1~7, 진행 중)
+  - 2단계 계획 `docs/superpowers/plans/2026-12-02-uit-phase2.md`(Task 1~7)
   - 새 카드 더하기 `docs/adding-a-section.md`(수집 작업·API·웹·문서 순서와 체크리스트)
   - 롤 데이터 소스 조사 `docs/research/2026-12-01-lol-patch-sources.md`
   - 문서 목록·결정 이력 `docs/README.md`
-- 지금 상태(2026-12-02): 1단계(Task 1~8 1단계) 완료·`main` 병합. 2단계 진행 중(작업 트리 `.claude/worktrees/phase2`, 계획 Task 1부터). 운영자 작업(`docs/backlog.md` "운영자가 할 일")은 2단계 끝에 한 번에.
+- 지금 상태(2026-12-02): 1단계 완료·`main` 병합. 2단계 Task 1~6 완료, Task 7 최종 리뷰 수정 완료(작업 트리 `.claude/worktrees/phase2`, `dev`에 반영). 다음은 운영자 승인 뒤 Claude Code가 `dev` → `main` 병합, 그 뒤 운영자 체크리스트(`docs/backlog.md` "운영자가 할 일" 0~7번).
 
 ## 작업 규칙
 
@@ -34,9 +34,9 @@
 - 패키지 루트 `src/`: `app.ts`, `bin/`(웹 `www.ts`, 스케줄러 `scheduler.ts`), `config/`(json), `front/`(React + Vite + CSS Modules), `interfaces/`, `modules/`, `routes/`, `test/`(vitest). npm 스크립트·컨테이너 `WORKDIR`은 `src/`, 경로는 `process.cwd()` 기준.
 - 설정은 모두 `src/config/*.json` + 실행 인자 `--runtime`/`--runtime-base`(`.env`·환경 변수 없음). 키가 빠지거나 모르는 키가 있으면 시작하지 않습니다.
 - 웹 서버는 **GET 전용**이고 `src/data/*.json`만 읽습니다. 스케줄러가 수집해 파일로만 씁니다(임시 파일 + rename, 프로세스 간 잠금 `src/data/.scheduler.lock`). **수집에 실패하면 덮어쓰지 않습니다.** 원문 URL·출처를 보존합니다.
-- 작업: `lol-patch`(Riot 한국어 패치노트 → 코드 파싱 + 숫자 방향 규칙 → Claude Sonnet이 전체 검사·애매한 판정·한 줄 요약, 패치당 1회), `maple-sunday`(넥슨 Open API `notice-event`, 키 필요).
+- 작업: `lol-patch`(Riot 한국어 패치노트의 챔피언·아이템 변경 → 코드 파싱 + 숫자 방향 규칙(가격은 오르면 하향) → Claude Sonnet이 전체 검사·애매한 판정·한 줄 요약, 패치당 1회; 새 패치를 저장할 때 직전 패치를 `lol-patch-previous.json`에 하나만 보관), `maple-sunday`(넥슨 Open API `notice-event`, 키 필요).
 - API: `GET /api/lol/patch`, `GET /api/lol/patch/previous`(직전 패치 하나), `GET /api/maple/sunday`, `GET /api/status`.
-- 웹: 카드 둘(LoL — 상향 ▲ 초록 / 하향 ▼ 빨강 / 조정 ● 중립, 칩을 누르면 요약 + 원문 변경 줄; 메이플), 하단 Riot 비공식 고지·넥슨 데이터 출처.
+- 웹: 카드 둘(LoL — 상향 ▲ 초록 / 하향 ▼ 빨강 / 조정 ● 중립, 칩을 누르면 요약 + 원문 변경 줄, 챔피언 아래 아이템 묶음, 이전 패치 하나 전환 버튼; 메이플), 카드 머리에 신선도 줄("n 전 확인" / 없으면 "n 전 갱신", 실패 중이면 "⚠ 갱신 실패 중"), 하단 Riot 비공식 고지·넥슨 데이터 출처.
 
 ## Claude 구독 사용량
 

@@ -126,6 +126,7 @@ export async function runLolPatch(deps: LolPatchDeps): Promise<void> {
     // 현재 파일이 있을 때만(재처리로 지운 뒤에는 이전 파일을 그대로 둔다) 먼저 이전 자리로 옮긴다.
     if (current !== null) writeData('lol-patch-previous', current, deps.dataDir);
     writeData('lol-patch', data, deps.dataDir);
+    if (items.length === 0) deps.log(`[lol-patch] ${article.version} 아이템 0개 — 아이템 절이 없거나 구조가 다릅니다(시즌 첫 패치 등), 챔피언만 저장`);
     deps.log(`[lol-patch] ${article.version} 저장: 챔피언 ${champions.length}명, 아이템 ${items.length}개`);
 }
 

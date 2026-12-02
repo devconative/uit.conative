@@ -240,6 +240,20 @@ describe('lol-patch 작업', () => {
         expect(calls.logs.some((line) => line.includes('item.json'))).toBe(true);
     });
 
+    it('아이템이 0개인 패치(26.1)도 정상 저장하고 경고 한 줄을 남긴다', async () => {
+        const names = parsePatchArticle(fixture('patch-26-1.html')).champions.map((c) => c.name);
+        const response = { champions: names.map((name) => ({ name, change: 'adjust', summary: `${name} 요약이에요.` })), items: [] };
+        await runLolPatch(
+            deps(response, {
+                fetchText: (url) => Promise.resolve(url === LIST_URL ? fixture('list.html') : fixture('patch-26-1.html')),
+                fetchJson: () => Promise.reject(new Error('HTTP 404'))
+            })
+        );
+        expect(stored().patch.items).toEqual([]);
+        expect(stored().patch.champions).toHaveLength(names.length);
+        expect(calls.logs.filter((line) => line.includes('아이템 0개 —'))).toHaveLength(1);
+    });
+
     it('저장된 version이 같으면 Claude도 쓰기도 하지 않는다', async () => {
         const previous = { updatedAt: '2026-11-30T00:00:00.000Z', patch: { version: '26.23', title: 't', url: 'u', publishedAt: 'p', champions: [] } };
         writeFileSync(join(dir, 'lol-patch.json'), JSON.stringify(previous));
