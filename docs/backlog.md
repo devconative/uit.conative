@@ -54,7 +54,10 @@
 
 ### 5. Cloudflare Tunnel
 
-- **무엇을**: Tunnel 공개 호스트 이름 `uit.conative.dev → http://127.0.0.1:8070`을 추가합니다.
+- **무엇을**: 기존 Tunnel에 공개 호스트 이름 `uit.conative.dev → http://127.0.0.1:8070`을 추가합니다. 새 Tunnel을 만들 필요는 없습니다.
+- **어디서**: Cloudflare 대시보드 → Zero Trust → Networks → Tunnels에서 운영 맥에서 도는 Tunnel을 고릅니다 → Public Hostname → Add a public hostname. Subdomain에 `uit`, Domain에 `conative.dev`, Service Type에 `HTTP`, URL에 `127.0.0.1:8070`(또는 `UIT_PORT`)을 넣습니다. DNS CNAME 레코드는 저장할 때 자동으로 생깁니다. 같은 이름의 DNS 레코드가 이미 있으면 충돌하니 먼저 지웁니다.
+- **주의**: `cloudflared`가 호스트가 아니라 Docker 컨테이너로 돈다면, `127.0.0.1`은 그 컨테이너 자신을 가리킵니다. 이 경우 URL은 `host.docker.internal:8070`으로 넣습니다.
+- **설정 파일로 운영할 때**: `cloudflared`를 대시보드가 아니라 `config.yml`의 `ingress`로 운영한다면, 맨 끝의 `http_status:404` 규칙보다 위에 `- hostname: uit.conative.dev` / `service: http://127.0.0.1:8070`을 넣습니다. 그다음 `cloudflared tunnel route dns <터널> uit.conative.dev`를 실행하고 cloudflared를 재시작합니다.
 - **확인 방법**: https://uit.conative.dev 가 열리고 4번과 같은 화면이 보입니다. `https://uit.conative.dev/api/status`도 `{"jobs":{}}`.
 - **안 될 때**: 502면 `curl -s 127.0.0.1:8070/api/status`가 호스트에서 되는지, Tunnel이 같은 포트(`UIT_PORT`)를 가리키는지 확인합니다.
 

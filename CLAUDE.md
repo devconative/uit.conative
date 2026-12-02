@@ -11,7 +11,7 @@
   - 새 카드 더하기 `docs/adding-a-section.md`(수집 작업·API·웹·문서 순서와 체크리스트)
   - 롤 데이터 소스 조사 `docs/research/2026-12-01-lol-patch-sources.md`
   - 문서 목록·결정 이력 `docs/README.md`
-- 지금 상태(2026-12-02): 1단계 완료·`main` 병합. 2단계 Task 1~6 완료, Task 7 최종 리뷰 수정 완료(작업 트리 `.claude/worktrees/phase2`, `dev`에 반영). 다음은 운영자 승인 뒤 Claude Code가 `dev` → `main` 병합, 그 뒤 운영자 체크리스트(`docs/backlog.md` "운영자가 할 일" 0~7번).
+- 지금 상태(2026-12-02): 1단계 완료·`main` 병합. 2단계 Task 1~6 완료, Task 7 최종 리뷰 수정 완료, `main` 병합(2026-12-02). 다음은 운영자 체크리스트(`docs/backlog.md` "운영자가 할 일" 0~7번). 이후 수정은 작업 트리(예: `.claude/worktrees/phase2`)에서.
 
 ## 작업 규칙
 
