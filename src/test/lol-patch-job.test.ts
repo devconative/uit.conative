@@ -224,6 +224,22 @@ describe('lol-patch 작업', () => {
         expect(calls.logs.some((line) => line.includes('Data Dragon'))).toBe(true);
     });
 
+    it('item.json만 실패하면 챔피언 key는 남고 아이템 key만 null', async () => {
+        const fetchJson = deps(agree()).fetchJson;
+        await runLolPatch(
+            deps(agree(), {
+                fetchJson: async <T>(url: string): Promise<T> => {
+                    if (url === DDRAGON_ITEMS) throw new Error('HTTP 404');
+                    if (url !== DDRAGON_CHAMPIONS) return fetchJson<T>(url);
+                    return { data: { Annie: { id: 'Annie', name: '애니' } } } as T;
+                }
+            })
+        );
+        expect(new Map(stored().patch.champions.map((c) => [c.name, c.key])).get('애니')).toBe('Annie');
+        expect(stored().patch.items?.every((i) => i.key === null)).toBe(true);
+        expect(calls.logs.some((line) => line.includes('item.json'))).toBe(true);
+    });
+
     it('저장된 version이 같으면 Claude도 쓰기도 하지 않는다', async () => {
         const previous = { updatedAt: '2026-11-30T00:00:00.000Z', patch: { version: '26.23', title: 't', url: 'u', publishedAt: 'p', champions: [] } };
         writeFileSync(join(dir, 'lol-patch.json'), JSON.stringify(previous));
@@ -537,7 +553,7 @@ describe('ddragonKeys (Data Dragon)', () => {
 
     it('최신 버전의 한국어 이름 → id, 없는 이름은 빠진다', async () => {
         const keys = await ddragonKeys(['마스터 이', '크산테', '없는이'], [], 'https://dd.test', '11', fake);
-        expect(keys).toEqual({ champions: { '마스터 이': 'MasterYi', 크산테: 'KSante' }, items: {} });
+        expect(keys).toEqual({ champions: { '마스터 이': 'MasterYi', 크산테: 'KSante' }, items: {}, failures: [] });
     });
 
     it('아이템은 이름이 정확히 같은 것만, 같은 이름이면 소환사의 협곡에서 쓰이는 id를 고른다', async () => {
@@ -545,9 +561,20 @@ describe('ddragonKeys (Data Dragon)', () => {
         expect(keys.items).toEqual({ '지배자의 피갑옷': '2501', '도란의 활': '1086' });
     });
 
-    it('요청이 실패하면 던진다', async () => {
+    it('versions.json이 실패하면 던진다', async () => {
         await expect(ddragonKeys(['크산테'], [], 'https://dd.test', '11', () => Promise.reject(new Error('HTTP 500')))).rejects.toThrow('HTTP 500');
+    });
+
+    it('item.json만 실패하면 챔피언 키는 남고 아이템은 비며, 반대도 같다', async () => {
         const itemFails = <T>(url: string): Promise<T> => (url.endsWith('item.json') ? Promise.reject(new Error('HTTP 404')) : fake<T>(url));
-        await expect(ddragonKeys(['크산테'], ['도란의 활'], 'https://dd.test', '11', itemFails)).rejects.toThrow('HTTP 404');
+        const a = await ddragonKeys(['크산테'], ['도란의 활'], 'https://dd.test', '11', itemFails);
+        expect(a.champions).toEqual({ 크산테: 'KSante' });
+        expect(a.items).toEqual({});
+        expect(a.failures).toEqual(['item.json: HTTP 404']);
+        const championFails = <T>(url: string): Promise<T> => (url.endsWith('champion.json') ? Promise.reject(new Error('HTTP 503')) : fake<T>(url));
+        const b = await ddragonKeys(['크산테'], ['도란의 활'], 'https://dd.test', '11', championFails);
+        expect(b.champions).toEqual({});
+        expect(b.items).toEqual({ '도란의 활': '1086' });
+        expect(b.failures).toEqual(['champion.json: HTTP 503']);
     });
 });

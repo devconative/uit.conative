@@ -1,18 +1,9 @@
-import { mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
 import { createApp } from '../app';
-import { loadEnv } from '../modules/env';
+import { testEnv } from './helpers';
 import { writeData } from '../modules/store';
-import type { Env, MapleSundayData } from '../interfaces';
-
-function testEnv(): Env {
-    const env = loadEnv({ runtimeBase: 'config/runtime.test.json' });
-    env.paths.data = mkdtempSync(join(tmpdir(), 'uit-data-'));
-    return env;
-}
+import type { MapleSundayData } from '../interfaces';
 
 const SUNDAY: MapleSundayData = {
     updatedAt: '2026-12-01T00:00:00.000Z',

@@ -8,6 +8,7 @@
   - 설계 `docs/superpowers/specs/2026-12-01-uit-design.md`(구조와 규칙 절이 이 프로젝트의 작업 방식)
   - 구현 계획 `docs/superpowers/plans/2026-12-01-uit.md`(Task 1~8)
   - 2단계 계획 `docs/superpowers/plans/2026-12-02-uit-phase2.md`(Task 1~7, 진행 중)
+  - 새 카드 더하기 `docs/adding-a-section.md`(수집 작업·API·웹·문서 순서와 체크리스트)
   - 롤 데이터 소스 조사 `docs/research/2026-12-01-lol-patch-sources.md`
   - 문서 목록·결정 이력 `docs/README.md`
 - 지금 상태(2026-12-02): 1단계(Task 1~8 1단계) 완료·`main` 병합. 2단계 진행 중(작업 트리 `.claude/worktrees/phase2`, 계획 Task 1부터). 운영자 작업(`docs/backlog.md` "운영자가 할 일")은 2단계 끝에 한 번에.

@@ -4,15 +4,9 @@ import { join } from 'node:path';
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
 import { createApp } from '../app';
-import { loadEnv } from '../modules/env';
+import { testEnv } from './helpers';
 import { readData, writeData } from '../modules/store';
-import type { Env, StatusData } from '../interfaces';
-
-function testEnv(): Env {
-    const env = loadEnv({ runtimeBase: 'config/runtime.test.json' });
-    env.paths.data = mkdtempSync(join(tmpdir(), 'uit-data-'));
-    return env;
-}
+import type { StatusData } from '../interfaces';
 
 describe('GET /api/status', () => {
     it('데이터가 없으면 200과 { jobs: {} }', async () => {

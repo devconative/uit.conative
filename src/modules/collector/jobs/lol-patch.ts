@@ -1,6 +1,6 @@
 import type { ChampionChange, LolChangeEntry, LolConfig, LolPatchAttempts, LolPatchData, PatchListItem, RawChampion } from '../../../interfaces';
 import { getEnv, isObject } from '../../env';
-import { ddragonKeys } from '../../lol/ddragon';
+import { ddragonKeys, type DdragonKeys } from '../../lol/ddragon';
 import { championVerdict, lineDirection } from '../../lol/direction';
 import { parsePatchArticle, parsePatchList } from '../../lol/parse';
 import { loadLolConfig } from '../../lol/rules';
@@ -84,9 +84,11 @@ export async function runLolPatch(deps: LolPatchDeps): Promise<void> {
         isClaudeOutput(championNames, itemNames)
     );
 
-    let keys: { champions: Record<string, string>; items: Record<string, string> } = { champions: {}, items: {} };
+    let keys: Pick<DdragonKeys, 'champions' | 'items'> = { champions: {}, items: {} };
     try {
-        keys = await ddragonKeys(championNames, itemNames, deps.config.ddragonBaseUrl, deps.config.ddragonItemMapId, deps.fetchJson);
+        const found = await ddragonKeys(championNames, itemNames, deps.config.ddragonBaseUrl, deps.config.ddragonItemMapId, deps.fetchJson);
+        for (const failure of found.failures) deps.log(`[lol-patch] Data Dragon 실패, 해당 아이콘 없이 저장: ${failure}`);
+        keys = found;
     } catch (error) {
         deps.log(`[lol-patch] Data Dragon 실패, 아이콘 없이 저장: ${error instanceof Error ? error.message : String(error)}`);
     }

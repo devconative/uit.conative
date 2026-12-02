@@ -42,7 +42,7 @@ function ChangeGroups({ kind, entries }: { kind: IconKind; entries: LolChangeEnt
                                         type="button"
                                         className={`${styles.chip} ${group.className}`}
                                         aria-expanded={c.name === openName}
-                                        aria-controls={`detail-${kind}-${group.change}`}
+                                        aria-controls={c.name === openName ? `detail-${kind}-${group.change}` : undefined}
                                         onClick={() => setOpenName(c.name === openName ? null : c.name)}
                                     >
                                         <EntryIcon kind={kind} entry={c} />
