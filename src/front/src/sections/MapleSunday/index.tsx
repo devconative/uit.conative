@@ -34,10 +34,11 @@ export function MapleSunday() {
     const isLast = event === null;
 
     return (
-        <Card title={TITLE} meta={formatPeriod(shown.startsAt, shown.endsAt)} freshness={freshness}>
+        // 머리의 날짜는 이번 주 이벤트일 때만 — 지난주 날짜가 "이번 주" 제목 옆에 있으면 이번 주로 읽힌다.
+        <Card title={TITLE} meta={isLast ? undefined : formatPeriod(shown.startsAt, shown.endsAt)} freshness={freshness}>
             {isLast && <p className={styles.notice}>이번 주 공지가 아직 없어요</p>}
             <div className={isLast ? styles.last : undefined}>
-                {isLast && <span className={styles.badge}>지난주 · 종료</span>}
+                {isLast && <span className={styles.badge}>지난주 · 종료 · {formatPeriod(shown.startsAt, shown.endsAt)}</span>}
                 <p className={styles.eventTitle}>{shown.title}</p>
                 {shown.benefits.length === 0 ? (
                     <p className={styles.noBenefits}>혜택은 공지 원문에서 확인해 주세요</p>
