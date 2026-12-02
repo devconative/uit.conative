@@ -1,6 +1,6 @@
 # uit.conative — 연구실 친구들용 잡다한 정보 모음
 
-대학 UIT 연구실 친구들이 요청한 정보를 모아 보여 주는 사이트입니다. 처음 둘은 **롤 패치노트 요약**(챔피언별 상향·하향·조정)과 **이번 주 썬데이 메이플**. 서비스 `https://uit.conative.dev`(준비 중, Cloudflare Tunnel → 운영자 맥의 `http://127.0.0.1:8070`, Docker 컨테이너). 원격 `https://github.com/devconative/uit.conative`(**public**).
+대학 UIT 연구실 친구들이 요청한 정보를 모아 보여 주는 사이트입니다. 처음 둘은 **롤 패치노트 요약**(챔피언별 상향·하향·조정)과 **이번 주 썬데이 메이플**. 서비스 `https://uit.conative.dev`(2026-12-02 운영 시작, Cloudflare Tunnel → 운영자 맥의 `http://127.0.0.1:8070`, Docker 컨테이너). 원격 `https://github.com/devconative/uit.conative`(**public**).
 
 - 같은 내용을 **conative 모바일 앱**이 이 서버의 GET API로 직접 읽어 홈 섹션(기본 꺼짐, 앱 더보기에서 켬)으로 보입니다. 앱 작업은 이 저장소 밖에서 하고, 이 저장소가 지킬 것은 **API 계약**(필드는 더하기만, 지우거나 이름을 바꾸지 않음)입니다.
 - **독립 서비스**입니다. 다른 서비스의 코드·스케줄러·API에 기대지 않고, 필요한 뼈대는 이 저장소에 직접 둡니다.
@@ -11,7 +11,7 @@
   - 새 카드 더하기 `docs/adding-a-section.md`(수집 작업·API·웹·문서 순서와 체크리스트)
   - 롤 데이터 소스 조사 `docs/research/2026-12-01-lol-patch-sources.md`
   - 문서 목록·결정 이력 `docs/README.md`
-- 지금 상태(2026-12-02): 1단계 완료·`main` 병합. 2단계 Task 1~6 완료, Task 7 최종 리뷰 수정 완료, `main` 병합(2026-12-02). 다음은 운영자 체크리스트(`docs/backlog.md` "운영자가 할 일" 0~7번). 이후 수정은 작업 트리(예: `.claude/worktrees/phase2`)에서.
+- 지금 상태(2026-12-02): 1·2단계 완료·`main` 병합, **운영 중**(컨테이너 `conative-uit-web`·`conative-uit-scheduler`, 첫 LoL 수집 26.23 판정 대조 완료). 남은 운영자 작업은 넥슨 Open API 키(`docs/backlog.md` 2번)뿐이며, 그 전까지 `maple-sunday`는 "넥슨 API 키 없음"으로 실패합니다(정상). 이후 수정은 작업 트리(예: `.claude/worktrees/phase2`)에서.
 
 ## 작업 규칙
 
