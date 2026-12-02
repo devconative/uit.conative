@@ -9,6 +9,7 @@
 | `research/2026-12-01-lol-patch-sources.md`   | 롤 패치노트 데이터 소스 조사(Riot HTML 구조·Data Dragon·위키 등 비교) |
 | `reference.md`                               | 구현 세부·명령표·API 표                                               |
 | `adding-a-section.md`                        | 새 카드(수집 작업·API·웹 섹션·문서)를 더하는 순서와 체크리스트        |
+| `app-integration.md`                         | 모바일 앱이 읽는 API 응답 예시와 웹과 같은 표시 규칙                  |
 | `backlog.md`                                 | 남은 일·운영자 작업                                                   |
 
 ## 결정 이력

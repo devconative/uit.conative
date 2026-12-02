@@ -1,0 +1,141 @@
+# 앱 연동 안내 (uit API)
+
+conative 모바일 앱이 `https://uit.conative.dev`의 GET API를 직접 읽어 홈 섹션(LoL 패치·썬데이 메이플)으로 보일 때 필요한 것을 모았습니다. 앱 작업은 이 저장소 밖에서 하므로, 여기서는 **API 계약과 웹이 쓰는 표시 규칙**만 설명합니다. 웹(`src/front`)과 같은 규칙을 따르면 두 화면이 같은 내용을 같은 뜻으로 보입니다.
+
+## 계약
+
+- 모두 `GET`, 인증 없음, JSON. 응답에 `Cache-Control: public, max-age=60`(`runtime.json` `api.cacheMaxAgeSec`).
+- **필드는 더하기만** 합니다. 지우거나 이름·뜻을 바꾸지 않습니다. 앱은 모르는 필드를 무시하고, 아래에서 "선택"이라고 적은 필드는 없을 수 있다고 보고 읽어야 합니다.
+- 데이터가 아직 없으면 404가 아니라 `200` + `{ updatedAt: null, … : null }`입니다.
+- CORS 헤더는 보내지 않습니다(같은 출처 웹과 네이티브 앱은 필요 없음). 브라우저에서 다른 출처로 읽어야 하면(예: 앱의 웹 미리보기) 대리 요청을 쓰거나 이 저장소에 요청하세요.
+- 시각은 ISO 8601(우리가 만드는 값은 UTC, 넥슨 값은 `+09:00` 그대로). 날짜 표시는 한국 시간(`Asia/Seoul`)으로 바꿔 씁니다.
+
+| 경로                          | 용도                                            |
+| ----------------------------- | ----------------------------------------------- |
+| `GET /api/lol/patch`          | 최신 LoL 패치 요약                              |
+| `GET /api/lol/patch/previous` | 직전 패치 하나(같은 모양)                       |
+| `GET /api/maple/sunday`       | 이번 주 썬데이 메이플(+ 이미 끝난 가장 최근 것) |
+| `GET /api/status`             | 수집 작업 상태(신선도·실패 표시용)              |
+
+## `GET /api/lol/patch`
+
+```json
+{
+  "updatedAt": "2026-12-02T02:59:28.368Z",
+  "patch": {
+    "version": "26.23",
+    "title": "리그 오브 레전드 26.23 패치 노트",
+    "url": "https://www.leagueoflegends.com/ko-kr/news/game-updates/league-of-legends-patch-26-23-notes",
+    "publishedAt": "2026-11-17T19:00:00.000Z",
+    "champions": [
+      {
+        "name": "르블랑",
+        "key": "Leblanc",
+        "change": "nerf",
+        "decidedBy": "rule",
+        "summary": "Q 주문력 계수가 40%에서 35%로 줄었어요",
+        "context": "르블랑의 피해량은 다소 높습니다. … 계수를 하향했습니다.",
+        "changes": [
+          {
+            "text": "주문력 계수(최초 및 표식 피해량): 주문력의 40% ⇒ 주문력의 35%",
+            "direction": "down"
+          }
+        ]
+      }
+    ],
+    "items": [
+      {
+        "name": "벼락폭풍검",
+        "key": "6699",
+        "change": "nerf",
+        "decidedBy": "rule",
+        "summary": "발동 시 현재 체력 비례 추가 피해가 줄었어요",
+        "context": "벼락폭풍검은 … 발동 피해량을 하향했습니다.",
+        "changes": [
+          {
+            "text": "추가 피해량: 대상 현재 체력의 [9% || 7%] ⇒ 대상 현재 체력의 [8% || 6%]",
+            "direction": "down"
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+(값은 설명용으로 줄였습니다.)
+
+- `change`: `buff`(상향) / `nerf`(하향) / `adjust`(조정, 상향·하향이 섞였거나 판단하기 어려움). 웹은 상향 ▲ 초록, 하향 ▼ 빨강, 조정 ● 중립으로, **기호 + 색**(색만으로 구분하지 않음).
+- `summary`: 한 줄 요약(해요체). `context`: 원문의 개발자 설명 문단(길 수 있음, 웹은 칩을 펼쳤을 때만). `changes[].text`: 원문 변경 줄 그대로. `direction`은 숫자 방향(`up`/`down`/`mixed`/`null`)이며 화면에 쓸 필요는 없습니다(아이템 가격처럼 낮을수록 좋은 값이 있어 `up`이 곧 상향은 아님 — 판정은 `change`만 쓰세요).
+- `decidedBy`: `rule`(숫자 규칙) / `llm`(Claude 판정). 표시용이 아니라 참고용.
+- `key`: 아이콘용 Data Dragon id. 못 맞추면 `null`(아이콘 없이 이름만).
+  - 챔피언: `https://ddragon.leagueoflegends.com/cdn/<버전>/img/champion/<key>.png`
+  - 아이템: `https://ddragon.leagueoflegends.com/cdn/<버전>/img/item/<key>.png`
+  - `<버전>`은 `https://ddragon.leagueoflegends.com/api/versions.json`의 첫 값(패치 `version`과 형식이 다름, 예: `15.23.1`).
+- `items`는 **선택**: 아이템 지원 전에 저장된 데이터에는 없습니다. 없거나 `[]`이면 아이템 묶음을 생략합니다. 시즌 첫 패치는 구조가 달라 `[]`일 수 있습니다.
+- `title`은 영어(`Patch 26.1 Notes`)일 때가 있어 웹은 쓰지 않고 카드 제목을 "LoL 26.23 · 11.18"(`version` · `publishedAt`의 한국 날짜)처럼 만듭니다. 앱도 `version`을 권합니다.
+- `url`: 원문 링크("원문 보기"). Riot 비공식 고지 문구("League of Legends 관련 내용은 Riot Games의 공식 콘텐츠가 아니며 Riot Games의 승인을 받지 않았습니다.")를 함께 보이는 것을 권합니다.
+- 데이터 없음: `{ "updatedAt": null, "patch": null }` → "아직 패치 정보가 없어요".
+
+## `GET /api/lol/patch/previous`
+
+`/api/lol/patch`와 같은 모양으로 직전 패치 **하나**. 새 패치가 저장될 때 그 전 것이 여기로 옮겨집니다. 운영을 시작한 뒤 첫 새 패치가 나오기 전까지는 `{ "updatedAt": null, "patch": null }`이고, 그때는 "이전 패치" 전환을 숨깁니다. 웹은 카드에 "이전 패치(26.xx)" 버튼을 두고 누르면 같은 카드 안에서 바꿔 보입니다(이전 패치를 보는 동안 신선도 줄은 숨김).
+
+## `GET /api/maple/sunday`
+
+```json
+{
+  "updatedAt": "2026-12-02T03:02:56.574Z",
+  "event": null,
+  "lastEvent": {
+    "title": "썬데이 메이플",
+    "url": "https://maplestory.nexon.com/News/Event/…",
+    "startsAt": "2026-11-29T00:00+09:00",
+    "endsAt": "2026-11-29T23:59+09:00",
+    "benefits": ["…", "…"]
+  }
+}
+```
+
+- `event`: **진행 중인 이번 주 이벤트**만. 끝나면 `null`(수집 주기와 관계없이 서버가 종료 시각으로 거릅니다).
+- `lastEvent`(**선택**, 2026-12-02 추가): 이미 끝난 가장 최근 이벤트. 진행 중인 이벤트이거나 `event`와 같은 것은 오지 않습니다. 옛 서버 응답에는 없을 수 있습니다.
+- 표시 규칙(웹과 같게):
+  - `event`가 있으면 그것만. 카드 머리에 기간(`11.29(일)`, 하루면 하루만).
+  - `event`가 `null`이고 `lastEvent`가 있으면 "이번 주 공지가 아직 없어요" 한 줄 + 흐린 상자에 **"지난주 · 종료 · 11.29(일)" 배지**와 `lastEvent`. 이때 **카드 머리에는 날짜를 두지 않습니다**("이번 주" 제목 옆 날짜는 이번 주로 읽힘).
+  - 둘 다 `null`이면 "이번 주 썬데이 메이플 공지가 아직 없어요".
+- `benefits`가 `[]`이면(공지가 이미지뿐) "혜택은 공지 원문에서 확인해 주세요". `url`은 "공지 원문 보기".
+- 썬데이 공지는 보통 금요일(금요일이 공휴일이면 목요일)에 올라옵니다.
+- 출처 표시: "메이플스토리 데이터 출처: NEXON Open API"(https://openapi.nexon.com).
+
+## `GET /api/status` (신선도)
+
+```json
+{
+  "jobs": {
+    "lol-patch": {
+      "lastRunAt": "…",
+      "lastSuccessAt": "…",
+      "lastErrorAt": null,
+      "lastError": null
+    },
+    "maple-sunday": {
+      "lastRunAt": "…",
+      "lastSuccessAt": "…",
+      "lastErrorAt": "…",
+      "lastError": "…"
+    }
+  }
+}
+```
+
+카드 머리 아래 한 줄(웹 `Freshness`):
+
+- `lastSuccessAt`이 있으면 "n분/시간/일 전 확인"(마지막으로 수집에 성공한 때), 없으면 데이터 `updatedAt` 기준 "n… 전 갱신". 1분 미만은 "방금", 시간·일은 내림.
+- `lastErrorAt`이 있고 `lastSuccessAt`이 없거나 그보다 나중이면 "⚠ 갱신 실패 중"(데이터가 비어 있어도).
+- **`lastError` 문구는 보이지 않습니다**(내부 메시지).
+- 상태를 못 받았으면 이 줄만 생략하고 카드는 그대로.
+- 작업 이름: LoL 카드 `lol-patch`, 메이플 카드 `maple-sunday`.
+
+## 바뀌면
+
+이 문서와 `docs/reference.md` API 표를 같이 고치고, `docs/README.md` 결정 이력에 남깁니다. 앱 쪽 타입 사본(앱은 이 저장소의 `src/interfaces/index.ts`를 import할 수 없음)은 이 문서를 기준으로 맞춥니다.

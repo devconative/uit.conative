@@ -9,6 +9,7 @@
   - 구현 계획 `docs/superpowers/plans/2026-12-01-uit.md`(Task 1~8)
   - 2단계 계획 `docs/superpowers/plans/2026-12-02-uit-phase2.md`(Task 1~7)
   - 새 카드 더하기 `docs/adding-a-section.md`(수집 작업·API·웹·문서 순서와 체크리스트)
+  - 앱 연동 안내 `docs/app-integration.md`(API 응답 예시와 웹 표시 규칙 — 앱 작업 세션에 넘기는 문서)
   - 롤 데이터 소스 조사 `docs/research/2026-12-01-lol-patch-sources.md`
   - 문서 목록·결정 이력 `docs/README.md`
 - 지금 상태(2026-12-02): 1·2단계 완료·`main` 병합, **운영 중**(컨테이너 `conative-uit-web`·`conative-uit-scheduler`, 첫 LoL 수집 26.23 판정 대조 완료). 넥슨 Open API 키도 넣어 `maple-sunday`가 정상 수집합니다(개발 단계 키). 남은 일은 넥슨 실제 응답으로 테스트 픽스처 확인(`docs/backlog.md`). 이후 수정은 작업 트리(예: `.claude/worktrees/phase2`)에서.
