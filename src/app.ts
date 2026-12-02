@@ -2,6 +2,7 @@ import { resolve } from 'node:path';
 import express, { type Express } from 'express';
 import type { Env } from './interfaces';
 import { createAccessLog } from './modules/access-log';
+import { createCors } from './modules/cors';
 import { getEnv } from './modules/env';
 import { createErrorHandler } from './modules/error-handler';
 import { createLogger } from './modules/logger';
@@ -15,6 +16,7 @@ export function createApp(env: Env = getEnv(), now?: () => Date): Express {
     const app = express();
     const accessLog = createAccessLog(env, logger);
     if (accessLog) app.use(accessLog);
+    app.use('/api', createCors(env.api.corsOrigins));
     app.use('/api', createStatusRouter(env.paths.data));
     app.use('/api', createLolRouter(env.paths.data, env.api.cacheMaxAgeSec));
     app.use('/api', createMapleRouter(env.paths.data, env.api.cacheMaxAgeSec, now));

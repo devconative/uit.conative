@@ -3,7 +3,7 @@
     "paths": { "data": "data", "public": "public", "prompts": "config/prompts" },
     "ai": { "claudeBin": "claude", "timeoutMs": 5000 },
     "logging": { "level": "silent", "access": false },
-    "api": { "cacheMaxAgeSec": 5 },
+    "api": { "cacheMaxAgeSec": 5, "corsOrigins": ["https://allowed.example"] },
     "http": {
         "timeoutMs": 3000,
         "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36"

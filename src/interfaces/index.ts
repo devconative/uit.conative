@@ -3,7 +3,8 @@ export interface Env {
     paths: { data: string; public: string; prompts: string };
     ai: { claudeBin: string; timeoutMs: number };
     logging: { level: string; access: boolean };
-    api: { cacheMaxAgeSec: number };
+    /** corsOrigins: 브라우저에서 이 API를 다른 출처로 읽어도 되는 출처(정확히 일치). 빈 배열이면 CORS 헤더 없음 */
+    api: { cacheMaxAgeSec: number; corsOrigins: string[] };
     http: { timeoutMs: number; userAgent: string };
     tokens: { claudeCodeOauthToken: string | null };
     nexon: { apiKey: string | null };

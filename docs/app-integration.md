@@ -7,7 +7,7 @@ conative 모바일 앱이 `https://uit.conative.dev`의 GET API를 직접 읽어
 - 모두 `GET`, 인증 없음, JSON. 응답에 `Cache-Control: public, max-age=60`(`runtime.json` `api.cacheMaxAgeSec`).
 - **필드는 더하기만** 합니다. 지우거나 이름·뜻을 바꾸지 않습니다. 앱은 모르는 필드를 무시하고, 아래에서 "선택"이라고 적은 필드는 없을 수 있다고 보고 읽어야 합니다.
 - 데이터가 아직 없으면 404가 아니라 `200` + `{ updatedAt: null, … : null }`입니다.
-- CORS 헤더는 보내지 않습니다(같은 출처 웹과 네이티브 앱은 필요 없음). 브라우저에서 다른 출처로 읽어야 하면(예: 앱의 웹 미리보기) 대리 요청을 쓰거나 이 저장소에 요청하세요.
+- CORS: `https://www.conative.dev`(www 홈에서 uit 섹션을 브라우저로 직접 읽음)와 www 개발 서버 `http://localhost:8080`만 허용합니다(`src/config/runtime.json`의 `api.corsOrigins`). 네이티브 앱은 필요 없습니다. 다른 출처(예: 앱 웹 미리보기의 다른 포트)가 필요하면 이 목록에 더하거나 대리 요청을 씁니다. 요청에 쿠키·커스텀 헤더를 붙이지 마세요(preflight가 생기는데 서버는 OPTIONS를 따로 처리하지 않음).
 - 시각은 ISO 8601(우리가 만드는 값은 UTC, 넥슨 값은 `+09:00` 그대로). 날짜 표시는 한국 시간(`Asia/Seoul`)으로 바꿔 씁니다.
 
 | 경로                          | 용도                                            |
