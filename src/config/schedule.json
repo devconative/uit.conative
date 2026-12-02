@@ -2,7 +2,7 @@
     "timeZone": "Asia/Seoul",
     "lock": { "retryMs": 5000, "maxWaitMs": 3600000, "heartbeatMs": 30000, "staleMs": 600000 },
     "jobs": [
-        { "name": "lol-patch", "module": "lol-patch", "intervalMin": 180 },
-        { "name": "maple-sunday", "module": "maple-sunday", "intervalMin": 360 }
+        { "name": "lol-patch", "module": "lol-patch", "intervalMin": 720 },
+        { "name": "maple-sunday", "module": "maple-sunday", "intervalMin": 720 }
     ]
 }
