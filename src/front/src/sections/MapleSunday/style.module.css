@@ -13,3 +13,28 @@
     margin: 0 0 10px;
     color: var(--color-text-muted);
 }
+
+.notice {
+    margin: 0 0 10px;
+    color: var(--color-text-muted);
+}
+
+.last {
+    padding: 10px 12px;
+    border: 1px dashed var(--color-border);
+    border-radius: 8px;
+    background: var(--color-surface-2);
+    color: var(--color-text-muted);
+}
+
+.badge {
+    display: inline-block;
+    margin: 0 0 8px;
+    padding: 2px 8px;
+    border: 1px solid var(--color-border);
+    border-radius: 999px;
+    background: var(--color-adjust-bg);
+    color: var(--color-adjust);
+    font-size: 0.8125rem;
+    font-weight: 600;
+}

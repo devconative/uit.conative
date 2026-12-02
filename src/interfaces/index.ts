@@ -150,8 +150,24 @@ export interface NoticeEventDetail extends NoticeEvent {
     contents: string;
 }
 
-/** `data/maple-sunday.json`. 앱이 읽는 API 계약이라 필드는 더하기만 한다. */
+export interface MapleSundayEvent {
+    title: string;
+    url: string;
+    startsAt: string;
+    endsAt: string;
+    benefits: string[];
+}
+
+/** `data/maple-sunday.json`. 앱이 읽는 API 계약이라 필드는 더하기만 한다. `lastEvent`는 나중에 더한 필드라 옛 파일에는 없다(없으면 null로 본다). */
 export interface MapleSundayData {
     updatedAt: string;
-    event: { title: string; url: string; startsAt: string; endsAt: string; benefits: string[] } | null;
+    event: MapleSundayEvent | null;
+    lastEvent?: MapleSundayEvent | null;
+}
+
+/** `GET /api/maple/sunday` 응답. `event`는 진행 중인 이번 주 이벤트, `lastEvent`는 이미 끝난 가장 최근 이벤트(`event`와 같은 것이 아님). */
+export interface MapleSundayResponse {
+    updatedAt: string | null;
+    event: MapleSundayEvent | null;
+    lastEvent: MapleSundayEvent | null;
 }

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { JobStatus, LolPatchData, MapleSundayData, StatusData } from '@interfaces';
+import type { JobStatus, LolPatchData, MapleSundayResponse, StatusData } from '@interfaces';
 
 const LOL_PATCH_PATH = '/api/lol/patch';
 const LOL_PATCH_PREVIOUS_PATH = '/api/lol/patch/previous';
@@ -32,7 +32,7 @@ function useApi<T>(path: string): Loadable<T> {
 
 export const useLolPatch = () => useApi<LolPatchData>(LOL_PATCH_PATH);
 export const useLolPatchPrevious = () => useApi<LolPatchData>(LOL_PATCH_PREVIOUS_PATH);
-export const useMapleSunday = () => useApi<MapleSundayData>(MAPLE_SUNDAY_PATH);
+export const useMapleSunday = () => useApi<MapleSundayResponse>(MAPLE_SUNDAY_PATH);
 
 let statusRequest: Promise<StatusData | null> | null = null;
 

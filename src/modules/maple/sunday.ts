@@ -11,9 +11,14 @@ export function loadMapleConfig(file: string = MAPLE_FILE): MapleConfig {
     return config as unknown as MapleConfig;
 }
 
+/** 이벤트가 끝났는지(`endsAt`이 now보다 이전). 수집 작업(`findSunday`)과 API 라우터가 같은 기준을 쓴다. */
+export function hasEnded(endsAt: string, now: Date): boolean {
+    return Date.parse(endsAt) < now.getTime();
+}
+
 /** 제목에 키워드가 든 공지 중 이벤트가 아직 끝나지 않은(`date_event_end`가 now 이후) 것 가운데 `date`가 가장 최근인 것. 없으면 null. */
 export function findSunday(list: NoticeEvent[], keyword: string, now: Date): NoticeEvent | null {
-    const matches = list.filter((notice) => notice.title.includes(keyword) && Date.parse(notice.date_event_end) >= now.getTime());
+    const matches = list.filter((notice) => notice.title.includes(keyword) && !hasEnded(notice.date_event_end, now));
     return matches.reduce<NoticeEvent | null>(
         (latest, notice) => (latest === null || Date.parse(notice.date) > Date.parse(latest.date) ? notice : latest),
         null

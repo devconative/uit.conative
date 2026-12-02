@@ -103,7 +103,8 @@ describe('maple-sunday 작업', () => {
                 startsAt: '2026-11-29T00:00+09:00',
                 endsAt: '2026-11-29T23:59+09:00',
                 benefits: BENEFITS
-            }
+            },
+            lastEvent: null
         });
         expect(claudeCalls).toHaveLength(0);
         expect(fetched.every((call) => call.headers['x-nxopen-api-key'] === KEY)).toBe(true);
@@ -112,12 +113,12 @@ describe('maple-sunday 작업', () => {
 
     it('썬데이 공지가 없으면 event: null로 저장한다(실패 아님)', async () => {
         await runMapleSunday(deps({ list: LIST.event_notice.filter((n) => n.notice_id === 1415) }));
-        expect(stored()).toEqual({ updatedAt: NOW.toISOString(), event: null });
+        expect(stored()).toEqual({ updatedAt: NOW.toISOString(), event: null, lastEvent: null });
     });
 
     it('지난주 공지만 있으면(이번 주 공지 전) event: null로 저장한다', async () => {
         await runMapleSunday(deps({ now: () => new Date('2026-12-01T03:00:00.000Z') }));
-        expect(stored()).toEqual({ updatedAt: '2026-12-01T03:00:00.000Z', event: null });
+        expect(stored()).toEqual({ updatedAt: '2026-12-01T03:00:00.000Z', event: null, lastEvent: null });
     });
 
     it('키가 없으면 던지고 요청도 쓰기도 하지 않는다', async () => {
@@ -171,5 +172,57 @@ describe('maple-sunday 작업', () => {
         await runMapleSunday(deps({ detail: fixture('detail-image-only.json'), claude: { benefits: ['다른 것'] } }));
         expect(stored().event?.benefits).toEqual(BENEFITS);
         expect(claudeCalls).toHaveLength(0);
+    });
+
+    describe('지난주(lastEvent) 보존', () => {
+        const OLD_EVENT = {
+            title: '지난 썬데이 메이플',
+            url: 'https://maplestory.nexon.com/News/Event/1415',
+            startsAt: '2026-11-22T00:00+09:00',
+            endsAt: '2026-11-22T23:59+09:00',
+            benefits: ['지난 혜택']
+        };
+        const NO_SUNDAY = (): NoticeEvent[] => LIST.event_notice.filter((n) => n.notice_id === 1415);
+        const seed = (data: object): void => writeFileSync(file(), JSON.stringify(data));
+
+        it('이번 주 공지가 없으면 저장돼 있던 event를 lastEvent로 넘긴다', async () => {
+            seed({ updatedAt: 'x', event: OLD_EVENT });
+            await runMapleSunday(deps({ list: NO_SUNDAY() }));
+            expect(stored()).toEqual({ updatedAt: NOW.toISOString(), event: null, lastEvent: OLD_EVENT });
+        });
+
+        it('이번 주 공지가 없고 event도 이미 null이면 저장돼 있던 lastEvent를 유지한다', async () => {
+            seed({ updatedAt: 'x', event: null, lastEvent: OLD_EVENT });
+            await runMapleSunday(deps({ list: NO_SUNDAY() }));
+            expect(stored().lastEvent).toEqual(OLD_EVENT);
+        });
+
+        it('다른 이벤트가 새로 나오면 이전 event가 lastEvent가 된다', async () => {
+            seed({ updatedAt: 'x', event: OLD_EVENT, lastEvent: { ...OLD_EVENT, title: '더 오래된' } });
+            await runMapleSunday(deps());
+            expect(stored().event?.url).toBe('https://maplestory.nexon.com/News/Event/1421');
+            expect(stored().lastEvent).toEqual(OLD_EVENT);
+        });
+
+        it('같은 이벤트를 다시 받으면 lastEvent는 그대로', async () => {
+            await runMapleSunday(deps());
+            seed({ ...stored(), lastEvent: OLD_EVENT });
+            await runMapleSunday(deps());
+            expect(stored().lastEvent).toEqual(OLD_EVENT);
+        });
+
+        it('lastEvent 필드가 없는 옛 파일도 읽는다', async () => {
+            seed({ updatedAt: 'x', event: null });
+            await runMapleSunday(deps());
+            expect(stored().event?.url).toBe('https://maplestory.nexon.com/News/Event/1421');
+            expect(stored().lastEvent).toBeNull();
+        });
+
+        it('실패하면 파일을 바꾸지 않는다', async () => {
+            const before = JSON.stringify({ updatedAt: 'x', event: OLD_EVENT, lastEvent: null });
+            writeFileSync(file(), before);
+            await expect(runMapleSunday(deps({ fetchJson: () => Promise.reject(new HttpError(500, 'u')) }))).rejects.toThrow();
+            expect(readFileSync(file(), 'utf8')).toBe(before);
+        });
     });
 });
