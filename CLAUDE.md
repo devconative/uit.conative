@@ -11,7 +11,7 @@
   - 새 카드 더하기 `docs/adding-a-section.md`(수집 작업·API·웹·문서 순서와 체크리스트)
   - 롤 데이터 소스 조사 `docs/research/2026-12-01-lol-patch-sources.md`
   - 문서 목록·결정 이력 `docs/README.md`
-- 지금 상태(2026-12-02): 1·2단계 완료·`main` 병합, **운영 중**(컨테이너 `conative-uit-web`·`conative-uit-scheduler`, 첫 LoL 수집 26.23 판정 대조 완료). 남은 운영자 작업은 넥슨 Open API 키(`docs/backlog.md` 2번)뿐이며, 그 전까지 `maple-sunday`는 "넥슨 API 키 없음"으로 실패합니다(정상). 이후 수정은 작업 트리(예: `.claude/worktrees/phase2`)에서.
+- 지금 상태(2026-12-02): 1·2단계 완료·`main` 병합, **운영 중**(컨테이너 `conative-uit-web`·`conative-uit-scheduler`, 첫 LoL 수집 26.23 판정 대조 완료). 넥슨 Open API 키도 넣어 `maple-sunday`가 정상 수집합니다(개발 단계 키). 남은 일은 넥슨 실제 응답으로 테스트 픽스처 확인(`docs/backlog.md`). 이후 수정은 작업 트리(예: `.claude/worktrees/phase2`)에서.
 
 ## 작업 규칙
 
