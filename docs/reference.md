@@ -133,6 +133,10 @@ GET 외 메서드는 404입니다. `/api` 아래 없는 경로는 404 JSON(`{ "e
 - 썬데이 이미지(2026-12-03): `images`가 있으면 제목 아래에 첫 이미지를 작은 썸네일(`<button>` 안 `<img alt="썬데이 메이플 공지 이미지" loading="lazy" referrerPolicy="no-referrer">`)로 보이고, 누르면 `<dialog>`(`showModal`, `ImageViewer.tsx`)로 모든 이미지를 세로로 이어 화면 폭(최대 900px)에 맞춰 보입니다. 닫기 버튼·Esc·이미지 바깥 클릭으로 닫히고 열린 동안 `body` 스크롤을 잠급니다. 지난주(`lastEvent`)도 같습니다.
 - 날짜는 `Asia/Seoul`로 표시(`M.DD`, 썬데이는 `M.DD(요일)`, 시작·끝이 같은 날이면 하루만).
 
+## 접근 로그 (`modules/access-log.ts`)
+
+`runtime.json`의 `logging.access`가 true일 때만 `pino-http`로 요청마다 한 줄(JSON, 수준 항상 info)을 남깁니다. **남기는 필드**: 요청 `req.id`(요청마다 `randomUUID()`), `req.method`, `req.url`(**경로만, `?` 뒤 쿼리 제외**), `res.statusCode`, 응답 시간(`responseTime`), 시각·`level`. **남기지 않는 것**: 접속자 IP(`remoteAddress`·`remotePort`)와 요청·응답 헤더 전체(User-Agent·쿠키 등). pino-http 기본 직렬화는 이것들을 남기므로 `serializers`로 `req`·`res`를 직접 줄입니다(운영자 쪽에 사용자 식별 데이터를 남기지 않는 결정, `README.md` 결정 이력). 컨테이너 헬스체크는 30초마다 `GET /api/status`를 부르는데 compose 헬스체크 명령이 헤더 `x-health-check: 1`을 붙이고, 이 헤더가 있는 요청은 `autoLogging.ignore`로 access 로그에서만 뺍니다(응답은 그대로). 헤더 없는 일반 `/api/status` 요청(앱 등)은 계속 기록됩니다. 테스트 `test/access-log.test.ts`.
+
 ## Docker (`Dockerfile`, `compose.yaml`, Task 8)
 
 이미지 3단계. 실행 시 경로는 모두 `process.cwd()`(`/app/src`) 기준이라 `dist/`가 아니라 `config/`·`data/`·`public/`·`config/prompts`를 cwd에서 읽는다.

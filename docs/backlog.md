@@ -113,3 +113,8 @@
 ## 썬데이 메이플 "지난주" 표시 (2026-12-02)
 
 - `lastEvent`는 저장본에서만 채워집니다. **첫 "지난주 · 종료" 표시는 첫 썬데이 공지가 수집되고 그 이벤트가 끝난 뒤에야 나타납니다**(그 전에는 `lastEvent`가 `null`이라 기존 빈 문구). 배포 직후 바로 보이지 않는 것은 정상입니다.
+
+## 접근 로그 축소 배포 뒤 확인 (2026-12-03)
+
+- **무엇을**: `web`을 다시 만든 뒤(`docker compose up -d --force-recreate web`, 헬스체크 명령도 바뀌었으니 `build`까지) 접근 로그에 IP·헤더가 없는지 봅니다.
+- **확인 방법**: 아무 요청(예: 브라우저로 사이트 열기) 뒤 `docker logs --tail 5 conative-uit-web`의 줄에 `remoteAddress`·`user-agent`·`headers`가 없고 `req`가 `id`·`method`·`url`(쿼리 없음), `res`가 `statusCode`만이며, 30초마다 헬스체크 줄(`/api/status`)이 쌓이지 않습니다. `docker compose ps`에서 `web`이 healthy. 이미 쌓인 옛 로그(json-file 10MB × 5)에는 IP·헤더가 남아 있으니 필요하면 컨테이너를 다시 만들어 비웁니다.
