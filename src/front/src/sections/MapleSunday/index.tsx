@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useMapleSunday } from '../../api';
 import { Card, CardMessage } from '../../components/Card';
 import { Freshness } from '../../components/Freshness';
@@ -12,6 +12,14 @@ const TITLE = '이번 주 썬데이 메이플';
 export function MapleSunday() {
     const result = useMapleSunday();
     const [zoomed, setZoomed] = useState(false);
+    const thumbRef = useRef<HTMLButtonElement>(null);
+    const wasZoomed = useRef(false);
+
+    // 확대 창이 닫혀 DOM에서 사라진 뒤(모달이 열려 있는 동안은 바깥이 inert라 포커스가 안 간다) 포커스를 썸네일로 돌려준다.
+    useEffect(() => {
+        if (wasZoomed.current && !zoomed) thumbRef.current?.focus();
+        wasZoomed.current = zoomed;
+    }, [zoomed]);
 
     if (result.state === 'loading')
         return (
@@ -45,7 +53,7 @@ export function MapleSunday() {
                 <p className={styles.eventTitle}>{shown.title}</p>
                 {shown.images.length > 0 && (
                     <>
-                        <button type="button" className={styles.thumb} onClick={() => setZoomed(true)}>
+                        <button type="button" ref={thumbRef} className={styles.thumb} aria-label="공지 이미지 확대" onClick={() => setZoomed(true)}>
                             <img src={shown.images[0]} alt="썬데이 메이플 공지 이미지" loading="lazy" referrerPolicy="no-referrer" />
                         </button>
                         {zoomed && <ImageViewer images={shown.images} onClose={() => setZoomed(false)} />}

@@ -8,7 +8,8 @@ export function ImageViewer({ images, onClose }: { images: string[]; onClose: ()
     const dialogRef = useRef<HTMLDialogElement>(null);
 
     useEffect(() => {
-        dialogRef.current?.showModal();
+        const dialog = dialogRef.current;
+        if (dialog && !dialog.open) dialog.showModal();
         const previous = document.body.style.overflow;
         document.body.style.overflow = 'hidden';
         return () => {
