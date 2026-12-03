@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { MapleSundayData, NoticeEvent, NoticeEventDetail } from '../interfaces';
 import { HttpError } from '../modules/collector/services/http';
 import { runMapleSunday, type MapleSundayDeps } from '../modules/collector/jobs/maple-sunday';
-import { extractBenefits, findSunday, loadMapleConfig } from '../modules/maple/sunday';
+import { extractBenefits, extractImages, findSunday, loadMapleConfig } from '../modules/maple/sunday';
 
 const fixture = <T>(name: string): T => JSON.parse(readFileSync(resolve(__dirname, 'fixtures/maple', name), 'utf8')) as T;
 const config = loadMapleConfig();
@@ -18,6 +18,22 @@ const DETAIL = fixture<NoticeEventDetail>('detail.json');
 const NOW = new Date('2026-11-29T03:00:00.000Z');
 const KEY = 'test-key-not-real';
 const BENEFITS = ['주문의 흔적 강화 비용 50% 할인', '사냥을 통해 획득할 수 있는 솔 에르다 2배 증가'];
+
+describe('extractImages', () => {
+    it('img src를 문서 순서대로, 공백을 지우고 중복 없이 뽑는다', () => {
+        const html =
+            '<p><img src=" https://a.test/1.png "><img src="https://b.test/2.png"></p><img src="https://a.test/1.png"><img src="https://c.test/3.png">';
+        expect(extractImages(html)).toEqual(['https://a.test/1.png', 'https://b.test/2.png', 'https://c.test/3.png']);
+    });
+    it('빈 src·src 없음·https 절대 URL이 아닌 것(상대·프로토콜 상대·http)은 뺀다', () => {
+        const html =
+            '<img src=""><img src="  "><img><img src="/a.png"><img src="//cdn.test/a.png"><img src="http://a.test/a.png"><img src="https://ok.test/a.png">';
+        expect(extractImages(html)).toEqual(['https://ok.test/a.png']);
+    });
+    it('img가 없으면 []', () => {
+        expect(extractImages('<ul><li>혜택</li></ul>')).toEqual([]);
+    });
+});
 
 describe('extractBenefits·findSunday', () => {
     it('본문 HTML의 li 글을 공백 정리해 순서대로 뽑는다', () => {
@@ -102,7 +118,8 @@ describe('maple-sunday 작업', () => {
                 url: 'https://maplestory.nexon.com/News/Event/1421',
                 startsAt: '2026-11-29T00:00+09:00',
                 endsAt: '2026-11-29T23:59+09:00',
-                benefits: BENEFITS
+                benefits: BENEFITS,
+                images: ['https://example.invalid/261129_banner.png']
             },
             lastEvent: null
         });
@@ -151,6 +168,11 @@ describe('maple-sunday 작업', () => {
         expect(claudeCalls[0]).toContain('썬데이 메이플');
     });
 
+    it('Claude 경로로 혜택을 뽑아도 images는 이번 detail에서 뽑아 저장한다', async () => {
+        await runMapleSunday(deps({ detail: fixture('detail-image-only.json'), claude: { benefits: BENEFITS } }));
+        expect(stored().event?.images).toEqual(['https://example.invalid/250914_banner.jpg']);
+    });
+
     it('이미지뿐인 공지는 Claude가 []로 답해도 이벤트를 혜택 []로 저장하고, 같은 공지는 Claude를 다시 부르지 않는다', async () => {
         const image = fixture<NoticeEventDetail>('detail-image-only.json');
         await runMapleSunday(deps({ detail: image, claude: { benefits: [] } }));
@@ -167,10 +189,11 @@ describe('maple-sunday 작업', () => {
         expect(readFileSync(file(), 'utf8')).toBe(PREVIOUS);
     });
 
-    it('같은 공지가 이미 저장돼 있고 규칙이 비면 저장된 혜택을 재사용한다(Claude 호출 없음)', async () => {
+    it('같은 공지가 이미 저장돼 있고 규칙이 비면 저장된 혜택을 재사용하고 images는 이번 detail에서 새로 뽑는다(Claude 호출 없음)', async () => {
         await runMapleSunday(deps());
         await runMapleSunday(deps({ detail: fixture('detail-image-only.json'), claude: { benefits: ['다른 것'] } }));
         expect(stored().event?.benefits).toEqual(BENEFITS);
+        expect(stored().event?.images).toEqual(['https://example.invalid/250914_banner.jpg']);
         expect(claudeCalls).toHaveLength(0);
     });
 

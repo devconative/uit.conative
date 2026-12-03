@@ -1,7 +1,9 @@
+import { useState } from 'react';
 import { useMapleSunday } from '../../api';
 import { Card, CardMessage } from '../../components/Card';
 import { Freshness } from '../../components/Freshness';
 import { formatPeriod } from '../../format';
+import { ImageViewer } from './ImageViewer';
 import styles from './style.module.css';
 
 const JOB = 'maple-sunday';
@@ -9,6 +11,7 @@ const TITLE = '이번 주 썬데이 메이플';
 
 export function MapleSunday() {
     const result = useMapleSunday();
+    const [zoomed, setZoomed] = useState(false);
 
     if (result.state === 'loading')
         return (
@@ -40,6 +43,14 @@ export function MapleSunday() {
             <div className={isLast ? styles.last : undefined}>
                 {isLast && <span className={styles.badge}>지난주 · 종료 · {formatPeriod(shown.startsAt, shown.endsAt)}</span>}
                 <p className={styles.eventTitle}>{shown.title}</p>
+                {shown.images.length > 0 && (
+                    <>
+                        <button type="button" className={styles.thumb} onClick={() => setZoomed(true)}>
+                            <img src={shown.images[0]} alt="썬데이 메이플 공지 이미지" loading="lazy" referrerPolicy="no-referrer" />
+                        </button>
+                        {zoomed && <ImageViewer images={shown.images} onClose={() => setZoomed(false)} />}
+                    </>
+                )}
                 {shown.benefits.length === 0 ? (
                     <p className={styles.noBenefits}>혜택은 공지 원문에서 확인해 주세요</p>
                 ) : (

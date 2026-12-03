@@ -33,3 +33,12 @@ export function extractBenefits(html: string): string[] {
         .filter((line) => line !== '');
     return [...new Set(lines)];
 }
+
+/** 공지 본문 HTML의 `<img src>`를 문서 순서대로 뽑는다(공백 정리, 빈 값·중복 제외). `https://`로 시작하는 절대 URL만 — `//host/…` 같은 상대 URL은 변환하지 않고 뺀다. */
+export function extractImages(html: string): string[] {
+    const sources = parse(html)
+        .querySelectorAll('img')
+        .map((image) => (image.getAttribute('src') ?? '').trim())
+        .filter((src) => src.startsWith('https://'));
+    return [...new Set(sources)];
+}

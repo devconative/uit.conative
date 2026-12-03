@@ -1,6 +1,6 @@
 import type { MapleConfig, MapleSundayData, MapleSundayEvent, NoticeEvent, NoticeEventDetail } from '../../../interfaces';
 import { getEnv, isObject } from '../../env';
-import { extractBenefits, findSunday, loadMapleConfig } from '../../maple/sunday';
+import { extractBenefits, extractImages, findSunday, loadMapleConfig } from '../../maple/sunday';
 import { readData, writeData } from '../../store';
 import { runClaudeJson } from '../services/claude';
 import { fetchJson, HttpError } from '../services/http';
@@ -65,7 +65,8 @@ export async function runMapleSunday(deps: MapleSundayDeps): Promise<void> {
             url: notice.url,
             startsAt: notice.date_event_start,
             endsAt: notice.date_event_end,
-            benefits
+            benefits,
+            images: extractImages(detail.contents)
         };
         // 다른 이벤트가 새로 나오면 저장돼 있던 이벤트가 지난주가 된다. 같은 이벤트를 다시 받으면 지난주는 그대로.
         const lastEvent = stored?.event != null && stored.event.url !== event.url ? stored.event : (stored?.lastEvent ?? null);

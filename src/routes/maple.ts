@@ -1,7 +1,12 @@
 import { Router } from 'express';
-import type { MapleSundayData, MapleSundayEvent, MapleSundayResponse } from '../interfaces';
+import type { MapleSundayData, MapleSundayEvent, MapleSundayEventResponse, MapleSundayResponse } from '../interfaces';
 import { hasEnded } from '../modules/maple/sunday';
 import { readData } from '../modules/store';
+
+/** 옛 저장본에는 `images`가 없다 — 응답은 항상 배열로 채운다. */
+function withImages(event: MapleSundayEvent | null): MapleSundayEventResponse | null {
+    return event === null ? null : { ...event, images: event.images ?? [] };
+}
 
 export function createMapleRouter(dataDir: string, cacheMaxAgeSec: number, now: () => Date = () => new Date()): Router {
     const router = Router();
@@ -16,7 +21,7 @@ export function createMapleRouter(dataDir: string, cacheMaxAgeSec: number, now: 
             const last = [stored.event, stored.lastEvent ?? null].find(
                 (event): event is MapleSundayEvent => event !== null && hasEnded(event.endsAt, now()) && event.url !== current?.url
             );
-            data = { updatedAt: stored.updatedAt, event: current, lastEvent: last ?? null };
+            data = { updatedAt: stored.updatedAt, event: withImages(current), lastEvent: withImages(last ?? null) };
         }
         res.set('Cache-Control', `public, max-age=${cacheMaxAgeSec}`).json(data);
     });
