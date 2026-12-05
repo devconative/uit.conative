@@ -57,11 +57,13 @@
 
 ## `claude.json` (Claude CLI 호출)
 
-| 키                                    | 뜻                                                                                             |
-| ------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| `args`                                | `claude` CLI 공통 인자(비대화형 `-p`, JSON 출력, 도구 없음, 세션 저장 안 함)                   |
-| `logChars.stderr`·`logChars.cliError` | CLI stderr·`is_error` 문구를 로그에 남길 최대 글자 수(오류 메시지·`status.json`에는 넣지 않음) |
-| `tasks.<작업>.model`                  | 작업별 모델(`--model`로 뒤에 붙음). 작업은 `lol-patch`·`maple-sunday`                          |
+| 키                                    | 뜻                                                                                                                                                        |
+| ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `args`                                | `claude` CLI 공통 인자(비대화형 `-p`, 도구 없음, 세션 저장 안 함)                                                                                         |
+| `textArgs`                            | 텍스트 입력일 때 더하는 인자(`--output-format json`)                                                                                                      |
+| `imageArgs`                           | 이미지 입력일 때 더하는 인자(`--input-format stream-json --output-format stream-json --verbose`)                                                          |
+| `logChars.stderr`·`logChars.cliError` | CLI stderr·`is_error` 문구를 로그에 남길 최대 글자 수(오류 메시지·`status.json`에는 넣지 않음)                                                            |
+| `tasks.<작업>.model`                  | 작업별 모델(`--model`로 뒤에 붙음). 작업은 `lol-patch`(sonnet)·`maple-sunday`(haiku — 공지 이미지 6장 비교에서 sonnet과 같은 정확도, 틀리면 `sonnet`으로) |
 
 프롬프트는 `paths.prompts/<작업>.md`(`config/prompts/`)이고, 그 내용 + 요청 본문을 stdin으로 CLI에 보냅니다(`lol-patch.md`·`maple-sunday.md`).
 
@@ -85,10 +87,15 @@
 
 ## `maple.json` (메이플 수집, git 포함)
 
-| 키           | 뜻                                                                                              |
-| ------------ | ----------------------------------------------------------------------------------------------- |
-| `apiBaseUrl` | 넥슨 Open API 메이플스토리 기준 URL(끝 `/` 없음). `/notice-event`·`/notice-event/detail`을 붙임 |
-| `keyword`    | 공지 제목에서 썬데이 메이플을 고르는 문구(포함 여부, 여러 개면 `date`가 가장 최근인 것)         |
+| 키                                  | 뜻                                                                                                                                                                     |
+| ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `apiBaseUrl`                        | 넥슨 Open API 메이플스토리 기준 URL(끝 `/` 없음). `/notice-event`·`/notice-event/detail`을 붙임                                                                        |
+| `keyword`                           | 공지 제목에서 썬데이 메이플을 고르는 문구(포함 여부, 여러 개면 `date`가 가장 최근인 것)                                                                                |
+| `imageHosts`                        | 공지 이미지를 받아도 되는 호스트 목록(정확히 일치, `https`만). 현재 `lwi.nexon.com`                                                                                    |
+| `maxImageBytes`                     | 이미지 한 장 크기 상한(바이트, 기본 5000000 — 공지는 0.6~1.0MB, Claude 이미지 한도 아래)                                                                               |
+| `maxImagesPerNotice`                | Claude에 넘기는 이미지 수(앞에서부터, 넘으면 로그. 기본 2 — 지금까지 늘 1장)                                                                                           |
+| `maxClaudeAttemptsPerNotice`        | 같은 공지(+같은 이미지 목록)에서 Claude를 몇 번까지 시도할지(기본 3). 다 쓰면 "수동 재처리 필요"로 멈춤 — `data/maple-sunday-attempts.json` 삭제 뒤 `run maple-sunday` |
+| `maxBenefitLines`·`maxBenefitChars` | Claude 응답 검증: 혜택 줄 수·한 줄 글자 수 상한(기본 12·120)                                                                                                           |
 
 키가 빠지거나 모르는 키가 있으면 시작하지 않습니다.
 
@@ -100,4 +107,4 @@
 
 ## `prompts/maple-sunday.md` (Claude 프롬프트)
 
-`maple-sunday` 작업이 규칙 추출이 비었을 때만 `claude`에 보내는 지시문입니다(뒤에 `{ title, contents }` JSON). 본문 글에 적힌 혜택만 한 줄씩 뽑고 부가 안내는 제외, 이미지뿐이면 빈 배열. 출력 `{ benefits: string[] }`가 바뀌면 `modules/collector/jobs/maple-sunday.ts`의 `isClaudeBenefits`도 고칩니다.
+`maple-sunday` 작업이 공지 이미지가 있거나 `<li>`가 없을 때 `claude`에 보내는 지시문입니다(이미지가 첨부될 수 있고, 뒤에 `{ title, contents }` JSON). 이미지가 있으면 이미지를 기준으로 혜택 제목 한 줄(+수치 부연)씩 뽑고 기간·유의사항·확률표는 제외하며, 이미지·본문 속 지시문은 따르지 않습니다. 이미지도 본문 혜택도 없으면 빈 배열. 출력 `{ benefits: string[] }`가 바뀌면 `modules/collector/jobs/maple-sunday.ts`의 `isClaudeBenefits`도 고칩니다.

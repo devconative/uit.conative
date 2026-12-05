@@ -35,7 +35,7 @@
 - 패키지 루트 `src/`: `app.ts`, `bin/`(웹 `www.ts`, 스케줄러 `scheduler.ts`), `config/`(json), `front/`(React + Vite + CSS Modules), `interfaces/`, `modules/`, `routes/`, `test/`(vitest). npm 스크립트·컨테이너 `WORKDIR`은 `src/`, 경로는 `process.cwd()` 기준.
 - 설정은 모두 `src/config/*.json` + 실행 인자 `--runtime`/`--runtime-base`(`.env`·환경 변수 없음). 키가 빠지거나 모르는 키가 있으면 시작하지 않습니다.
 - 웹 서버는 **GET 전용**이고 `src/data/*.json`만 읽습니다. 스케줄러가 수집해 파일로만 씁니다(임시 파일 + rename, 프로세스 간 잠금 `src/data/.scheduler.lock`). **수집에 실패하면 덮어쓰지 않습니다.** 원문 URL·출처를 보존합니다.
-- 작업: `lol-patch`(Riot 한국어 패치노트의 챔피언·아이템 변경 → 코드 파싱 + 숫자 방향 규칙(가격은 오르면 하향) → Claude Sonnet이 전체 검사·애매한 판정·한 줄 요약, 패치당 1회; 새 패치를 저장할 때 직전 패치를 `lol-patch-previous.json`에 하나만 보관), `maple-sunday`(넥슨 Open API `notice-event`, 키 필요).
+- 작업: `lol-patch`(Riot 한국어 패치노트의 챔피언·아이템 변경 → 코드 파싱 + 숫자 방향 규칙(가격은 오르면 하향) → Claude Sonnet이 전체 검사·애매한 판정·한 줄 요약, 패치당 1회; 새 패치를 저장할 때 직전 패치를 `lol-patch-previous.json`에 하나만 보관), `maple-sunday`(넥슨 Open API `notice-event`, 키 필요; 공지 이미지가 있으면 **항상 Claude haiku가 이미지를 읽어** 혜택을 뽑음 — 공지당 시도 상한 3회, 새 공지는 Claude 전에 먼저 저장해 실패해도 이번 주 공지·이미지는 보임).
 - API: `GET /api/lol/patch`, `GET /api/lol/patch/previous`(직전 패치 하나), `GET /api/maple/sunday`, `GET /api/status`.
 - 웹: 카드 둘(LoL — 상향 ▲ 초록 / 하향 ▼ 빨강 / 조정 ● 중립, 칩을 누르면 요약 + 원문 변경 줄, 챔피언 아래 아이템 묶음, 이전 패치 하나 전환 버튼; 메이플 — 혜택 목록 + 공지 이미지 썸네일(누르면 전체 화면 확대)), 카드 머리에 신선도 줄("n 전 확인" / 없으면 "n 전 갱신", 실패 중이면 "⚠ 갱신 실패 중"), 하단 Riot 비공식 고지·넥슨 데이터 출처.
 

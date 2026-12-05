@@ -83,7 +83,7 @@
 
 - `maxClaudeAttemptsPerVersion` 값(`src/config/lol.json`, 기본 3): 같은 패치에서 Claude를 몇 번까지 시도할지.
 - 이미지뿐인 썬데이 공지를 혜택 `[]`로 저장하고 웹에 "혜택은 공지 원문에서 확인해 주세요"로 보이는 것이 괜찮은지.
-- `maple-sunday`용 Claude 모델(현재 sonnet, `src/config/claude.json`의 `tasks.maple-sunday.model`).
+- `maple-sunday`용 Claude 모델(현재 haiku, `src/config/claude.json`의 `tasks.maple-sunday.model`; 이미지 읽기가 틀리면 `sonnet`으로).
 
 ## Claude Code에 맡길 수 있는 것
 
@@ -109,6 +109,12 @@
 - **같은 이름이 한 목록에 둘이면 상한까지 실패**: 파싱 결과에 같은 이름이 중복되면(챔피언·아이템 공통) Claude 응답 검증이 매번 실패해 `maxClaudeAttemptsPerVersion`을 다 쓰고 "Claude 시도 상한" 메시지로 멈추며, 아이템 절의 이상 하나가 챔피언 갱신까지 막습니다. 아직 실제로 나온 적은 없습니다. 증상은 같은 검증 실패 `lastError`가 3회 이어진 뒤 상한 메시지, 복구는 원문과 파서 결과를 확인해 파서를 고친 뒤 7번 재처리 절차입니다.
 - **알려진 한계(그대로 둠)**: 아이템 블록에서 첫 `.change-title` 앞의 줄은 조용히 버려집니다(던지면 챔피언 갱신까지 막혀서).
 - **알려진 한계(그대로 둠)**: 26.1처럼 본문 `title`이 영어(`Patch 26.1 Notes`)인 패치가 있어 API `patch.title`이 영어로 나갈 수 있습니다(웹은 `version`만 사용, 앱이 `patch.title`을 쓴다면 알려야 함).
+
+## 썬데이 메이플 이미지 읽기 배포 뒤 확인 (2026-12-05)
+
+- **무엇을**: `main` 병합 뒤 `docker compose build` 하고 웹·스케줄러를 **함께** 다시 만듭니다(`docker compose up -d --force-recreate web scheduler`). 설정 키(`claude.json`·`maple.json`)가 바뀌어 옛 이미지와는 시작하지 못합니다. 스케줄러가 뜨며 `maple-sunday`가 한 번 돌고 이번 주 공지가 있으면 Claude(haiku)를 한 번 부릅니다.
+- **확인 방법**: `/api/status`의 `maple-sunday`에 `lastSuccessAt`, `/api/maple/sunday`의 `benefits`를 **공지 이미지와 직접 대조**합니다(12-06 공지(1424)는 수동 교정한 5줄과 비교). 몇 주 동안 매주 대조해 haiku가 틀리면 `tasks.maple-sunday.model`만 `sonnet`으로 바꿉니다.
+- **안 될 때**: `lastError`가 `Claude 시도 상한(3회) — 수동 재처리 필요`이면 원인(`docker logs conative-uit-scheduler`)을 보고 `data/maple-sunday-attempts.json`을 지운 뒤 `run maple-sunday`. 새 공지 직후 잠깐 혜택이 비어(`[]`) 보이는 것은 정상입니다(먼저 저장 → Claude 뒤 채움).
 
 ## 썬데이 메이플 "지난주" 표시 (2026-12-02)
 
