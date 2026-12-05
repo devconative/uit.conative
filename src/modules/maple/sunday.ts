@@ -3,7 +3,16 @@ import type { MapleConfig, NoticeEvent } from '../../interfaces';
 import { readJson, validate, type Shape } from '../env';
 
 const MAPLE_FILE = 'config/maple.json';
-const MAPLE_SHAPE: Shape = { apiBaseUrl: 'string', keyword: 'string' };
+const MAPLE_SHAPE: Shape = {
+    apiBaseUrl: 'string',
+    keyword: 'string',
+    imageHosts: 'string[]',
+    maxImageBytes: 'number',
+    maxImagesPerNotice: 'number',
+    maxClaudeAttemptsPerNotice: 'number',
+    maxBenefitLines: 'number',
+    maxBenefitChars: 'number'
+};
 
 export function loadMapleConfig(file: string = MAPLE_FILE): MapleConfig {
     const config = readJson(file);

@@ -1,4 +1,10 @@
 {
     "apiBaseUrl": "https://open.api.nexon.com/maplestory/v1",
-    "keyword": "썬데이 메이플"
+    "keyword": "썬데이 메이플",
+    "imageHosts": ["lwi.nexon.com"],
+    "maxImageBytes": 5000000,
+    "maxImagesPerNotice": 2,
+    "maxClaudeAttemptsPerNotice": 3,
+    "maxBenefitLines": 12,
+    "maxBenefitChars": 120
 }

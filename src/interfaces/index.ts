@@ -15,7 +15,7 @@ export interface LoadEnvOptions {
     runtimeBase?: string;
 }
 
-export type DataName = 'lol-patch' | 'lol-patch-previous' | 'lol-patch-attempts' | 'maple-sunday' | 'status';
+export type DataName = 'lol-patch' | 'lol-patch-previous' | 'lol-patch-attempts' | 'maple-sunday' | 'maple-sunday-attempts' | 'status';
 
 export interface JobStatus {
     lastRunAt: string;
@@ -139,6 +139,25 @@ export interface LolPatchData {
 export interface MapleConfig {
     apiBaseUrl: string;
     keyword: string;
+    /** 공지 이미지를 받아도 되는 호스트(정확히 일치) */
+    imageHosts: string[];
+    /** 이미지 한 장의 크기 상한(바이트) */
+    maxImageBytes: number;
+    /** Claude에 넘기는 이미지 수 상한(앞에서부터) */
+    maxImagesPerNotice: number;
+    /** 공지(+넘기는 이미지 목록) 하나당 Claude 호출 시도 상한 */
+    maxClaudeAttemptsPerNotice: number;
+    /** Claude 응답 검증: 혜택 줄 수 상한 */
+    maxBenefitLines: number;
+    /** Claude 응답 검증: 혜택 한 줄의 글자 수 상한 */
+    maxBenefitChars: number;
+}
+
+/** `data/maple-sunday-attempts.json`(비공개). `key`는 공지 url + Claude에 넘길 이미지 URL 목록의 JSON */
+export interface MapleSundayAttempts {
+    key: string;
+    attempts: number;
+    done: boolean;
 }
 
 /** 넥슨 Open API `notice-event` 목록의 항목(문서 기준 필드. 실제 응답으로 아직 확인하지 못함). */

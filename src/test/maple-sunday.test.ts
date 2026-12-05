@@ -5,8 +5,9 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'no
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type { MapleSundayData, NoticeEvent, NoticeEventDetail } from '../interfaces';
+import type { MapleSundayAttempts, MapleSundayData, NoticeEvent, NoticeEventDetail } from '../interfaces';
 import { HttpError } from '../modules/collector/services/http';
+import type { ClaudeImage } from '../modules/collector/services/claude';
 import { runMapleSunday, type MapleSundayDeps } from '../modules/collector/jobs/maple-sunday';
 import { extractBenefits, extractImages, findSunday, loadMapleConfig } from '../modules/maple/sunday';
 
@@ -17,6 +18,8 @@ const DETAIL = fixture<NoticeEventDetail>('detail.json');
 // 일요일(2026-11-29) 낮 12시 KST: 픽스처 공지(1421)의 이벤트가 진행 중인 때
 const NOW = new Date('2026-11-29T03:00:00.000Z');
 const KEY = 'test-key-not-real';
+const IMAGE_URL = 'https://example.invalid/261129_banner.png';
+const withoutImages = (detail: NoticeEventDetail): NoticeEventDetail => ({ ...detail, contents: detail.contents.replace(/<img[^>]*>/g, '') });
 const BENEFITS = ['주문의 흔적 강화 비용 50% 할인', '사냥을 통해 획득할 수 있는 솔 에르다 2배 증가'];
 
 describe('extractImages', () => {
@@ -70,19 +73,23 @@ describe('extractBenefits·findSunday', () => {
 describe('maple-sunday 작업', () => {
     let dir: string;
     let claudeCalls: string[];
+    let claudeImages: (ClaudeImage[] | undefined)[];
+    let downloads: string[];
     let fetched: { url: string; headers: Record<string, string> }[];
 
     beforeEach(() => {
         dir = mkdtempSync(join(tmpdir(), 'maple-sunday-'));
         claudeCalls = [];
+        claudeImages = [];
+        downloads = [];
         fetched = [];
     });
     afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
     function deps(
-        extra: Partial<Omit<MapleSundayDeps, 'claude'>> & { list?: NoticeEvent[]; detail?: NoticeEventDetail; claude?: unknown } = {}
+        extra: Partial<Omit<MapleSundayDeps, 'claude'>> & { list?: NoticeEvent[]; detail?: NoticeEventDetail; claude?: unknown; claudeFails?: boolean } = {}
     ): MapleSundayDeps {
-        const { list, detail, claude, ...rest } = extra;
+        const { list, detail, claude = { benefits: BENEFITS }, claudeFails = false, ...rest } = extra;
         return {
             config,
             apiKey: KEY,
@@ -95,8 +102,14 @@ describe('maple-sunday 작업', () => {
                 if (url === `${config.apiBaseUrl}/notice-event/detail?notice_id=1421`) return Promise.resolve((detail ?? DETAIL) as T);
                 return Promise.reject(new Error(`예상 밖 URL ${url}`));
             },
-            claude: <T>(prompt: string, validate: (value: unknown) => value is T): Promise<T> => {
+            fetchImage: (url: string): Promise<ClaudeImage> => {
+                downloads.push(url);
+                return Promise.resolve({ mediaType: 'image/png', data: Buffer.from(url) });
+            },
+            claude: <T>(prompt: string, validate: (value: unknown) => value is T, images?: ClaudeImage[]): Promise<T> => {
                 claudeCalls.push(prompt);
+                claudeImages.push(images);
+                if (claudeFails) return Promise.reject(new Error('claude CLI 실패'));
                 if (!validate(claude)) return Promise.reject(new Error('Claude 응답이 검증을 통과하지 못했습니다'));
                 return Promise.resolve(claude);
             },
@@ -107,9 +120,29 @@ describe('maple-sunday 작업', () => {
     const file = (): string => join(dir, 'maple-sunday.json');
     const stored = (): MapleSundayData => JSON.parse(readFileSync(file(), 'utf8')) as MapleSundayData;
     const PREVIOUS = '{"previous":true}';
+    const attemptsFile = (): string => join(dir, 'maple-sunday-attempts.json');
+    const attempts = (): MapleSundayAttempts => JSON.parse(readFileSync(attemptsFile(), 'utf8')) as MapleSundayAttempts;
+    const seedAttempts = (record: MapleSundayAttempts): void => writeFileSync(attemptsFile(), JSON.stringify(record));
+    const keyOf = (images: string[] = [IMAGE_URL]): string => JSON.stringify({ url: 'https://maplestory.nexon.com/News/Event/1421', images });
+    const seedStored = (benefits: string[]): void =>
+        writeFileSync(
+            file(),
+            JSON.stringify({
+                updatedAt: 'x',
+                event: {
+                    title: '썬데이 메이플',
+                    url: 'https://maplestory.nexon.com/News/Event/1421',
+                    startsAt: '2026-11-29T00:00+09:00',
+                    endsAt: '2026-11-29T23:59+09:00',
+                    benefits,
+                    images: [IMAGE_URL]
+                },
+                lastEvent: null
+            })
+        );
 
-    it('썬데이 공지가 있으면 규칙으로 혜택을 뽑아 저장한다(Claude 호출 없음)', async () => {
-        await runMapleSunday(deps());
+    it('이미지 없는 공지에 <li>가 있으면 규칙으로 혜택을 뽑아 저장한다(Claude·기록 없음)', async () => {
+        await runMapleSunday(deps({ detail: withoutImages(DETAIL) }));
 
         expect(stored()).toEqual({
             updatedAt: NOW.toISOString(),
@@ -119,11 +152,12 @@ describe('maple-sunday 작업', () => {
                 startsAt: '2026-11-29T00:00+09:00',
                 endsAt: '2026-11-29T23:59+09:00',
                 benefits: BENEFITS,
-                images: ['https://example.invalid/261129_banner.png']
+                images: []
             },
             lastEvent: null
         });
         expect(claudeCalls).toHaveLength(0);
+        expect(existsSync(attemptsFile())).toBe(false);
         expect(fetched.every((call) => call.headers['x-nxopen-api-key'] === KEY)).toBe(true);
         expect(fetched.map((call) => call.url).join(' ')).not.toContain(KEY);
     });
@@ -161,40 +195,184 @@ describe('maple-sunday 작업', () => {
         expect(existsSync(file())).toBe(false);
     });
 
-    it('규칙 추출이 비면 Claude로 뽑아 저장한다', async () => {
-        await runMapleSunday(deps({ detail: fixture('detail-image-only.json'), claude: { benefits: BENEFITS } }));
+    it('이미지 없고 <li>도 없으면 텍스트 모드로 Claude를 부른다(이미지 인자 없음)', async () => {
+        await runMapleSunday(deps({ detail: withoutImages(fixture('detail-image-only.json')), claude: { benefits: BENEFITS } }));
         expect(stored().event?.benefits).toEqual(BENEFITS);
         expect(claudeCalls).toHaveLength(1);
         expect(claudeCalls[0]).toContain('썬데이 메이플');
+        expect(claudeImages[0]).toBeUndefined();
+        expect(downloads).toHaveLength(0);
+        expect(attempts()).toEqual({ key: keyOf([]), attempts: 1, done: true });
     });
 
-    it('Claude 경로로 혜택을 뽑아도 images는 이번 detail에서 뽑아 저장한다', async () => {
-        await runMapleSunday(deps({ detail: fixture('detail-image-only.json'), claude: { benefits: BENEFITS } }));
-        expect(stored().event?.images).toEqual(['https://example.invalid/250914_banner.jpg']);
-    });
-
-    it('이미지뿐인 공지는 Claude가 []로 답해도 이벤트를 혜택 []로 저장하고, 같은 공지는 Claude를 다시 부르지 않는다', async () => {
-        const image = fixture<NoticeEventDetail>('detail-image-only.json');
-        await runMapleSunday(deps({ detail: image, claude: { benefits: [] } }));
+    it('텍스트 모드에서 Claude가 []로 답하면 정상(done)이고 같은 공지는 다시 부르지 않는다', async () => {
+        const text = withoutImages(fixture('detail-image-only.json'));
+        await runMapleSunday(deps({ detail: text, claude: { benefits: [] } }));
         expect(stored().event).toMatchObject({ url: 'https://maplestory.nexon.com/News/Event/1421', benefits: [] });
-        expect(claudeCalls).toHaveLength(1);
-        await runMapleSunday(deps({ detail: image, claude: { benefits: ['다른 것'] } }));
+        await runMapleSunday(deps({ detail: text, claude: { benefits: ['다른 것'] } }));
         expect(stored().event?.benefits).toEqual([]);
         expect(claudeCalls).toHaveLength(1);
     });
 
-    it.each([{ benefits: [''] }, { benefits: 'x' }, {}])('Claude 응답이 잘못되면 던지고 쓰지 않는다 (%j)', async (claude) => {
-        writeFileSync(file(), PREVIOUS);
-        await expect(runMapleSunday(deps({ detail: fixture('detail-image-only.json'), claude }))).rejects.toThrow();
-        expect(readFileSync(file(), 'utf8')).toBe(PREVIOUS);
+    it('이미지가 있으면 <li>가 있어도 이미지를 내려받아 Claude(이미지 모드)가 읽는다', async () => {
+        await runMapleSunday(deps({ claude: { benefits: ['이미지 혜택'] } }));
+        expect(downloads).toEqual([IMAGE_URL]);
+        expect(claudeImages[0]).toEqual([{ mediaType: 'image/png', data: Buffer.from(IMAGE_URL) }]);
+        expect(stored().event?.benefits).toEqual(['이미지 혜택']);
+        expect(stored().event?.images).toEqual([IMAGE_URL]);
     });
 
-    it('같은 공지가 이미 저장돼 있고 규칙이 비면 저장된 혜택을 재사용하고 images는 이번 detail에서 새로 뽑는다(Claude 호출 없음)', async () => {
-        await runMapleSunday(deps());
-        await runMapleSunday(deps({ detail: fixture('detail-image-only.json'), claude: { benefits: ['다른 것'] } }));
-        expect(stored().event?.benefits).toEqual(BENEFITS);
-        expect(stored().event?.images).toEqual(['https://example.invalid/250914_banner.jpg']);
-        expect(claudeCalls).toHaveLength(0);
+    it('Claude 응답의 혜택 줄은 trim해 저장한다', async () => {
+        await runMapleSunday(deps({ claude: { benefits: ['  공백 혜택  '] } }));
+        expect(stored().event?.benefits).toEqual(['공백 혜택']);
+    });
+
+    it.each([{ benefits: [''] }, { benefits: 'x' }, {}])('Claude 응답이 잘못되면 던지고 시도는 소모한다 (%j)', async (claude) => {
+        await expect(runMapleSunday(deps({ claude }))).rejects.toThrow('검증');
+        expect(attempts()).toEqual({ key: keyOf(), attempts: 1, done: false });
+    });
+
+    describe('Claude 시도 상태 규칙', () => {
+        it('기록 없음 → 호출, 시도 1·done 기록', async () => {
+            await runMapleSunday(deps());
+            expect(claudeCalls).toHaveLength(1);
+            expect(attempts()).toEqual({ key: keyOf(), attempts: 1, done: true });
+        });
+
+        it('기록 key가 다르면(새 공지·이미지 교체) 시도 0에서 다시 시작해 호출', async () => {
+            seedAttempts({ key: keyOf(['https://example.invalid/old.png']), attempts: 3, done: false });
+            await runMapleSunday(deps());
+            expect(claudeCalls).toHaveLength(1);
+            expect(attempts()).toEqual({ key: keyOf(), attempts: 1, done: true });
+        });
+
+        it('같은 key, done=false, 상한 미만 → 호출하고 시도 +1', async () => {
+            seedAttempts({ key: keyOf(), attempts: 2, done: false });
+            await runMapleSunday(deps());
+            expect(claudeCalls).toHaveLength(1);
+            expect(attempts()).toEqual({ key: keyOf(), attempts: 3, done: true });
+        });
+
+        it('시도 +1은 호출 직전에 기록한다(호출이 실패해도 남음)', async () => {
+            seedAttempts({ key: keyOf(), attempts: 1, done: false });
+            await expect(runMapleSunday(deps({ claudeFails: true }))).rejects.toThrow('claude CLI');
+            expect(attempts()).toEqual({ key: keyOf(), attempts: 2, done: false });
+        });
+
+        it('같은 key, done=false, 상한 이상 → 호출·다운로드 없이 던지고, 저장본이 같은 url이면 그 혜택을 유지해 저장', async () => {
+            seedAttempts({ key: keyOf(), attempts: config.maxClaudeAttemptsPerNotice, done: false });
+            seedStored(['수동 교정 혜택']);
+            await expect(runMapleSunday(deps())).rejects.toThrow(`Claude 시도 상한(${config.maxClaudeAttemptsPerNotice}회) — 수동 재처리 필요`);
+            expect(claudeCalls).toHaveLength(0);
+            expect(downloads).toHaveLength(0);
+            expect(stored().event?.benefits).toEqual(['수동 교정 혜택']);
+            expect(attempts().attempts).toBe(config.maxClaudeAttemptsPerNotice);
+        });
+
+        it('같은 key, done=false, 상한 이상, 저장본이 없으면 <li> 결과로 이벤트를 저장하고 던진다', async () => {
+            seedAttempts({ key: keyOf(), attempts: config.maxClaudeAttemptsPerNotice, done: false });
+            await expect(runMapleSunday(deps())).rejects.toThrow('시도 상한');
+            expect(claudeCalls).toHaveLength(0);
+            expect(stored().event?.benefits).toEqual(BENEFITS);
+            expect(stored().event?.images).toEqual([IMAGE_URL]);
+        });
+
+        it('같은 key, done=true, 저장본 url이 같으면 저장된 혜택을 재사용(호출·다운로드 없음)', async () => {
+            seedAttempts({ key: keyOf(), attempts: 1, done: true });
+            seedStored(['저장된 혜택']);
+            await runMapleSunday(deps({ claude: { benefits: ['다른 것'] } }));
+            expect(claudeCalls).toHaveLength(0);
+            expect(downloads).toHaveLength(0);
+            expect(stored().event?.benefits).toEqual(['저장된 혜택']);
+        });
+
+        it('같은 key, done=true인데 저장본이 없으면(데이터 삭제) 시도 0에서 다시 시작해 호출', async () => {
+            seedAttempts({ key: keyOf(), attempts: 3, done: true });
+            await runMapleSunday(deps());
+            expect(claudeCalls).toHaveLength(1);
+            expect(attempts()).toEqual({ key: keyOf(), attempts: 1, done: true });
+        });
+
+        it('같은 key, done=true인데 저장본 url이 다르면 다시 시작해 호출', async () => {
+            seedAttempts({ key: keyOf(), attempts: 1, done: true });
+            writeFileSync(
+                file(),
+                JSON.stringify({ updatedAt: 'x', event: { title: 't', url: 'https://other.test/1', startsAt: 'a', endsAt: 'b', benefits: ['x'] } })
+            );
+            await runMapleSunday(deps());
+            expect(claudeCalls).toHaveLength(1);
+            expect(stored().event?.benefits).toEqual(BENEFITS);
+        });
+
+        it('같은 공지를 두 번 받으면 두 번째는 Claude를 부르지 않는다', async () => {
+            await runMapleSunday(deps());
+            await runMapleSunday(deps({ claude: { benefits: ['다른 것'] } }));
+            expect(claudeCalls).toHaveLength(1);
+            expect(stored().event?.benefits).toEqual(BENEFITS);
+        });
+    });
+
+    describe('먼저 저장·실패 처리', () => {
+        it('Claude가 실패해도 이벤트(제목·이미지·<li> 혜택)는 저장되고 작업은 던진다', async () => {
+            await expect(runMapleSunday(deps({ detail: fixture('detail-image-only.json'), claudeFails: true }))).rejects.toThrow('claude CLI');
+            expect(stored().event).toMatchObject({ title: '썬데이 메이플', benefits: [], images: ['https://example.invalid/250914_banner.jpg'] });
+            expect(attempts().done).toBe(false);
+        });
+
+        it('먼저 저장해도 lastEvent는 지금 규칙대로 회전한다', async () => {
+            const old = { title: '지난', url: 'https://maplestory.nexon.com/News/Event/1415', startsAt: 'a', endsAt: 'b', benefits: ['지난 혜택'] };
+            writeFileSync(file(), JSON.stringify({ updatedAt: 'x', event: old, lastEvent: null }));
+            await expect(runMapleSunday(deps({ claudeFails: true }))).rejects.toThrow();
+            expect(stored().lastEvent).toEqual(old);
+            expect(stored().event?.url).toBe('https://maplestory.nexon.com/News/Event/1421');
+        });
+
+        it('같은 공지의 재시도가 실패해도 저장돼 있던 혜택을 유지한다', async () => {
+            seedStored(['저장된 혜택']);
+            await expect(runMapleSunday(deps({ claudeFails: true }))).rejects.toThrow();
+            expect(stored().event?.benefits).toEqual(['저장된 혜택']);
+        });
+
+        it('이미지 모드에서 Claude가 []로 답하면 실패하고 시도를 소모하며 done이 아니다', async () => {
+            await expect(runMapleSunday(deps({ claude: { benefits: [] } }))).rejects.toThrow('검증');
+            expect(attempts()).toEqual({ key: keyOf(), attempts: 1, done: false });
+        });
+
+        it('이미지 다운로드가 실패하면 시도를 소모하지 않는다(이벤트는 먼저 저장)', async () => {
+            const error = await runMapleSunday(deps({ fetchImage: () => Promise.reject(new Error('이미지 형식이 아닙니다: lwi.nexon.com')) })).catch(
+                (e: unknown) => e
+            );
+            expect((error as Error).message).toContain('이미지 형식');
+            expect(claudeCalls).toHaveLength(0);
+            expect(existsSync(attemptsFile())).toBe(false);
+            expect(stored().event?.images).toEqual([IMAGE_URL]);
+        });
+
+        it('혜택 줄이 상한보다 많으면 실패한다', async () => {
+            const many = Array.from({ length: config.maxBenefitLines + 1 }, (_, i) => `혜택 ${i}`);
+            await expect(runMapleSunday(deps({ claude: { benefits: many } }))).rejects.toThrow('검증');
+            expect(attempts().done).toBe(false);
+        });
+
+        it('혜택 한 줄이 글자 수 상한보다 길면 실패하고, 상한 길이는 통과한다', async () => {
+            await expect(runMapleSunday(deps({ claude: { benefits: ['가'.repeat(config.maxBenefitChars + 1)] } }))).rejects.toThrow('검증');
+            await runMapleSunday(deps({ claude: { benefits: ['가'.repeat(config.maxBenefitChars)] } }));
+            expect(stored().event?.benefits[0]).toHaveLength(config.maxBenefitChars);
+        });
+
+        it('이미지가 상한보다 많으면 앞에서부터 상한만큼만 내려받아 넘기고 저장 images는 전부다', async () => {
+            const extra = ['https://example.invalid/2.png', 'https://example.invalid/3.png'];
+            const detail = { ...DETAIL, contents: `${DETAIL.contents}${extra.map((src) => `<img src="${src}">`).join('')}` };
+            await runMapleSunday(deps({ detail, config: { ...config, maxImagesPerNotice: 2 } }));
+            expect(downloads).toEqual([IMAGE_URL, extra[0]]);
+            expect(claudeImages[0]).toHaveLength(2);
+            expect(stored().event?.images).toEqual([IMAGE_URL, ...extra]);
+            expect(attempts().key).toBe(keyOf([IMAGE_URL, extra[0]!]));
+        });
+    });
+
+    it('실제 config/maple.json이 loadMapleConfig()를 통과한다', () => {
+        expect(loadMapleConfig()).toMatchObject({ imageHosts: ['lwi.nexon.com'], maxClaudeAttemptsPerNotice: 3 });
     });
 
     describe('지난주(lastEvent) 보존', () => {
