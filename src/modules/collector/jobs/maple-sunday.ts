@@ -101,6 +101,8 @@ export async function runMapleSunday(deps: MapleSundayDeps): Promise<void> {
                     downloaded.length > 0 ? downloaded : undefined
                 );
                 benefits = output.benefits.map((line) => line.trim());
+                // 혜택을 먼저 저장한 뒤 done을 기록한다(그 사이에 멈추면 done 없이 다시 읽게 — 옛 혜택을 done으로 재사용하지 않도록).
+                save(buildEvent(benefits));
                 writeData<MapleSundayAttempts>('maple-sunday-attempts', { key, attempts: attempts + 1, done: true }, deps.dataDir);
             }
         }
