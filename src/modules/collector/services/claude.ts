@@ -8,6 +8,8 @@ const CLAUDE_FILE = 'config/claude.json';
 const TASK_SHAPE: Shape = { model: 'string' };
 const CLAUDE_SHAPE: Shape = {
     args: 'string[]',
+    textArgs: 'string[]',
+    imageArgs: 'string[]',
     logChars: { stderr: 'number', cliError: 'number' },
     tasks: { 'lol-patch': TASK_SHAPE, 'maple-sunday': TASK_SHAPE }
 };
@@ -45,15 +47,38 @@ function run(env: Env, config: ClaudeConfig, args: string[], prompt: string, tok
     });
 }
 
+export interface ClaudeImage {
+    mediaType: string;
+    data: Buffer;
+}
+
+/** stream-json 출력(줄마다 JSON)에서 마지막 `type: "result"` 줄을 찾는다. */
+function lastResultLine(stdout: string): unknown {
+    let found: unknown;
+    for (const line of stdout.split('\n')) {
+        if (line.trim() === '') continue;
+        let parsed: unknown;
+        try {
+            parsed = JSON.parse(line);
+        } catch {
+            throw new Error('claude CLI 출력이 JSON이 아닙니다');
+        }
+        if (isObject(parsed) && parsed.type === 'result') found = parsed;
+    }
+    if (found === undefined) throw new Error('claude CLI 출력에 result가 없습니다');
+    return found;
+}
+
 /**
  * `claude -p`를 한 번 불러 JSON 응답을 받는다. 프롬프트는 `<paths.prompts>/<작업>.md` 내용 + 요청 본문을 stdin으로 보낸다.
+ * 이미지가 있으면 stdin에 stream-json user 메시지(image 블록들 + 프롬프트 text 블록) 한 줄을 보내고 stream-json 출력의 result 줄을 읽는다(도구는 계속 0개).
  * CLI 출력 `{ is_error, result }`의 result(문자열, ```json 울타리가 있으면 한 겹 벗김)를 JSON으로 읽고 validate로 확인한다. 실패는 모두 던진다.
  */
 export async function runClaudeJson<T>(
     task: JobModuleName,
     userPrompt: string,
     validateResult: (value: unknown) => value is T,
-    options: { env?: Env; config?: ClaudeConfig } = {}
+    options: { env?: Env; config?: ClaudeConfig; images?: ClaudeImage[] } = {}
 ): Promise<T> {
     const env = options.env ?? getEnv();
     const config = options.config ?? loadClaudeConfig();
@@ -61,13 +86,30 @@ export async function runClaudeJson<T>(
     if (token === null) throw new Error('Claude 토큰이 없습니다(token-info.json)');
 
     const promptFile = readFileSync(resolve(process.cwd(), env.paths.prompts, `${task}.md`), 'utf8');
-    const stdout = await run(env, config, [...config.args, '--model', config.tasks[task].model], `${promptFile}\n\n${userPrompt}`, token);
+    const prompt = `${promptFile}\n\n${userPrompt}`;
+    const images = options.images ?? [];
+    const model = config.tasks[task].model;
+    let stdout: string;
+    if (images.length === 0) {
+        stdout = await run(env, config, [...config.args, ...config.textArgs, '--model', model], prompt, token);
+    } else {
+        const content = [
+            ...images.map((image) => ({ type: 'image', source: { type: 'base64', media_type: image.mediaType, data: image.data.toString('base64') } })),
+            { type: 'text', text: prompt }
+        ];
+        const message = JSON.stringify({ type: 'user', message: { role: 'user', content } }) + '\n';
+        stdout = await run(env, config, [...config.args, ...config.imageArgs, '--model', model], message, token);
+    }
 
     let outer: unknown;
-    try {
-        outer = JSON.parse(stdout);
-    } catch {
-        throw new Error('claude CLI 출력이 JSON이 아닙니다');
+    if (images.length === 0) {
+        try {
+            outer = JSON.parse(stdout);
+        } catch {
+            throw new Error('claude CLI 출력이 JSON이 아닙니다');
+        }
+    } else {
+        outer = lastResultLine(stdout);
     }
     if (!isObject(outer) || typeof outer.result !== 'string') throw new Error('claude CLI 출력에 result가 없습니다');
     if (outer.is_error === true) {

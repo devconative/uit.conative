@@ -43,7 +43,12 @@ export interface ScheduleConfig {
 }
 
 export interface ClaudeConfig {
+    /** 공통 인자 */
     args: string[];
+    /** 텍스트 입력(stdin은 프롬프트 문자열, 출력은 JSON 하나) */
+    textArgs: string[];
+    /** 이미지 입력(stdin은 stream-json user 메시지, 출력은 stream-json) */
+    imageArgs: string[];
     logChars: { stderr: number; cliError: number };
     tasks: Record<JobModuleName, { model: string }>;
 }

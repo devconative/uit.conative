@@ -8,7 +8,7 @@ vi.mock('node:child_process', () => ({ execFile: vi.fn() }));
 import { execFile } from 'node:child_process';
 import type { Env } from '../interfaces';
 import { loadEnv, readJson } from '../modules/env';
-import { runClaudeJson } from '../modules/collector/services/claude';
+import { loadClaudeConfig, runClaudeJson } from '../modules/collector/services/claude';
 
 type Callback = (error: Error | null, stdout: string, stderr: string) => void;
 const mockedExec = vi.mocked(execFile) as unknown as ReturnType<typeof vi.fn>;
@@ -104,6 +104,106 @@ describe('runClaudeJson', () => {
     it('CLI가 실패하면(종료 코드·timeout) 던진다', async () => {
         respond('', new Error('Command failed'));
         await expect(runClaudeJson('lol-patch', '요청', isA, { env })).rejects.toThrow(/claude CLI/);
+    });
+});
+
+// Task 3 이전의 lol-patch 인자 배열(원소·값 기준 비교 기준).
+const LOL_ARGV_BEFORE = ['-p', '--output-format', 'json', '--tools', '', '--no-session-persistence', '--disable-slash-commands', '--model', 'sonnet'];
+
+describe('runClaudeJson 텍스트 모드 인자', () => {
+    beforeEach(() => {
+        mockedExec.mockReset();
+    });
+
+    it('lol-patch 인자는 변경 전과 같은 원소·값이고 stdin은 프롬프트 문자열이다', async () => {
+        respond(JSON.stringify({ result: '{"a":1}' }));
+        await runClaudeJson('lol-patch', '요청', isA, { env });
+        const [, args] = mockedExec.mock.calls[0] as [string, string[]];
+        expect([...args].sort()).toEqual([...LOL_ARGV_BEFORE].sort());
+        expect(args).toEqual(['-p', '--tools', '', '--no-session-persistence', '--disable-slash-commands', '--output-format', 'json', '--model', 'sonnet']);
+        expect(typeof stdinEnd.mock.calls.at(-1)?.[0]).toBe('string');
+    });
+});
+
+describe('runClaudeJson 이미지 모드', () => {
+    const images = [{ mediaType: 'image/png', data: Buffer.from('PNGDATA') }];
+    const resultLine = (result: string, extra: object = {}) => JSON.stringify({ type: 'result', is_error: false, result, ...extra });
+
+    beforeEach(() => {
+        mockedExec.mockReset();
+        stdinEnd.mockReset();
+    });
+
+    it('이미지 인자·모델을 쓰고 stdin에 user 메시지 한 줄(image 먼저, text에 프롬프트)을 보낸다', async () => {
+        respond(`${JSON.stringify({ type: 'system' })}\n${resultLine('{"a":1}')}\n`);
+        expect(await runClaudeJson('maple-sunday', '요청 본문', isA, { env, images })).toEqual({ a: 1 });
+        const [, args] = mockedExec.mock.calls[0] as [string, string[]];
+        expect(args).toEqual([
+            '-p',
+            '--tools',
+            '',
+            '--no-session-persistence',
+            '--disable-slash-commands',
+            '--input-format',
+            'stream-json',
+            '--output-format',
+            'stream-json',
+            '--verbose',
+            '--model',
+            'haiku'
+        ]);
+        const written = String(stdinEnd.mock.calls[0]?.[0]);
+        expect(written.endsWith('\n')).toBe(true);
+        expect(written.trim().split('\n')).toHaveLength(1);
+        const message = JSON.parse(written) as { type: string; message: { role: string; content: { type: string; text?: string; source?: unknown }[] } };
+        expect(message.type).toBe('user');
+        expect(message.message.role).toBe('user');
+        expect(message.message.content[0]).toEqual({
+            type: 'image',
+            source: { type: 'base64', media_type: 'image/png', data: Buffer.from('PNGDATA').toString('base64') }
+        });
+        expect(message.message.content[1]?.type).toBe('text');
+        expect(message.message.content[1]?.text).toContain('테스트용 프롬프트(maple-sunday).');
+        expect(message.message.content[1]?.text).toContain('요청 본문');
+    });
+
+    it('토큰은 인자·stdin에 없다', async () => {
+        respond(resultLine('{"a":1}'));
+        await runClaudeJson('maple-sunday', '요청', isA, { env, images });
+        const [, args] = mockedExec.mock.calls[0] as [string, string[]];
+        expect(JSON.stringify(args)).not.toContain(TOKEN);
+        expect(String(stdinEnd.mock.calls[0]?.[0])).not.toContain(TOKEN);
+    });
+
+    it('여러 줄 중 마지막 result 줄을 쓴다', async () => {
+        respond([JSON.stringify({ type: 'assistant' }), resultLine('{"a":1}'), resultLine('{"a":2}')].join('\n'));
+        expect(await runClaudeJson('maple-sunday', '요청', isA, { env, images })).toEqual({ a: 2 });
+    });
+
+    it('result 줄이 없으면 던진다', async () => {
+        respond(JSON.stringify({ type: 'assistant' }));
+        await expect(runClaudeJson('maple-sunday', '요청', isA, { env, images })).rejects.toThrow(/result가 없습니다/);
+    });
+
+    it('줄이 JSON이 아니면 던진다', async () => {
+        respond('not json');
+        await expect(runClaudeJson('maple-sunday', '요청', isA, { env, images })).rejects.toThrow(/JSON/);
+    });
+
+    it('is_error면 일반 메시지로 던진다', async () => {
+        const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+        respond(resultLine('Credit balance is too low', { is_error: true }));
+        const error = await runClaudeJson('maple-sunday', '요청', isA, { env, images }).catch((e: Error) => e);
+        expect((error as Error).message).not.toMatch(/Credit/);
+        log.mockRestore();
+    });
+});
+
+describe('loadClaudeConfig', () => {
+    it('실제 config/claude.json이 검증을 통과한다', () => {
+        const config = loadClaudeConfig();
+        expect(config.tasks['maple-sunday'].model).toBe('haiku');
+        expect(config.tasks['lol-patch'].model).toBe('sonnet');
     });
 });
 
