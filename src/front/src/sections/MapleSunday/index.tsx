@@ -55,6 +55,9 @@ export function MapleSunday() {
                     <>
                         <button type="button" ref={thumbRef} className={styles.thumb} aria-label="공지 이미지 확대" onClick={() => setZoomed(true)}>
                             <img src={shown.images[0]} alt="썬데이 메이플 공지 이미지" loading="lazy" referrerPolicy="no-referrer" />
+                            <span className={styles.thumbLabel} aria-hidden="true">
+                                전체 보기
+                            </span>
                         </button>
                         {zoomed && <ImageViewer images={shown.images} onClose={() => setZoomed(false)} />}
                     </>
