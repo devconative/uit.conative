@@ -124,3 +124,10 @@
 
 - **무엇을**: `web`을 다시 만든 뒤(`docker compose up -d --force-recreate web`, 헬스체크 명령도 바뀌었으니 `build`까지) 접근 로그에 IP·헤더가 없는지 봅니다.
 - **확인 방법**: 아무 요청(예: 브라우저로 사이트 열기) 뒤 `docker logs --tail 5 conative-uit-web`의 줄에 `remoteAddress`·`user-agent`·`headers`가 없고 `req`가 `id`·`method`·`url`(쿼리 없음), `res`가 `statusCode`만이며, 30초마다 헬스체크 줄(`/api/status`)이 쌓이지 않습니다. `docker compose ps`에서 `web`이 healthy. 이미 쌓인 옛 로그(json-file 10MB × 5)에는 IP·헤더가 남아 있으니 필요하면 컨테이너를 다시 만들어 비웁니다.
+
+## 썬데이 메이플 앱 알림 켜기 (2026-12-09)
+
+- **무엇을**: 새 공지를 저장한 뒤 FCM 주제 `maple-sunday`로 알림을 보냅니다. 서비스 계정 비밀 파일이 있어야 켜지고, 없으면 알림만 꺼집니다(수집·카드는 그대로). 앱이 같은 주제를 구독하는 새 빌드가 있어야 받을 수 있습니다.
+- **순서**: ① 앱이 쓰는 Firebase 프로젝트에서 서비스 계정 키(JSON)를 만들어 `src/config/push-info.example.json`을 복사한 `src/config/push-info.json`에 `projectId`·`clientEmail`·`privateKey`를 넣고 `chmod 600`(메인 체크아웃의 설정 폴더 — 컨테이너가 읽기 전용으로 마운트) ② `main` 병합 뒤 스케줄러를 다시 만듭니다(`maple.json`에 새 키 `push`가 생겨 웹도 같은 설정을 읽으므로 **웹·스케줄러 모두** 다시 만듦). 다시 뜨면 작업이 한 번 돌아 `data/maple-sunday-push.json`을 만들고 **그 실행에서는 보내지 않습니다**(이미 올라온 공지는 표시만).
+- **확인 방법**: `docker compose exec scheduler ls data/maple-sunday-push.json`(값은 읽지 않음), `/api/status`에 `maple-sunday-push`는 알림을 실제로 보내려 한 뒤에야 생깁니다(첫 알림 전에는 없음). 실제 수신은 다음 새 썬데이 공지(보통 금요일) 때 앱 새 빌드에서 확인합니다. 먼저 바로 확인하려면 `data/maple-sunday-push.json`의 `lastUrl`을 다른 값으로 바꾸고 `docker compose exec scheduler node dist/bin/scheduler.js run maple-sunday`(이번 주 공지가 있을 때, Claude가 불릴 수 있음).
+- **안 될 때**: `maple-sunday-push`의 `lastError`: `FCM 토큰 교환 실패 (HTTP 4xx)`는 `clientEmail`·`privateKey` 확인(키가 폐기됐는지), `FCM 전송 실패 (HTTP 403/404)`는 서비스 계정 권한(FCM 전송)·`projectId`·Firebase Cloud Messaging API 사용 설정 확인, `FCM 서명 실패`는 `privateKey` 형식(줄바꿈 `\n`). 실패하면 `lastUrl`이 그대로라 60분 뒤 자동으로 다시 시도합니다.

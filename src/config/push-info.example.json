@@ -1,0 +1,5 @@
+{
+    "projectId": "여기에 Firebase 프로젝트 ID",
+    "clientEmail": "여기에 서비스 계정 client_email",
+    "privateKey": "여기에 서비스 계정 private_key (-----BEGIN PRIVATE KEY----- … 줄바꿈은 \\n)"
+}

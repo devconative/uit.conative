@@ -8,6 +8,14 @@ export interface Env {
     http: { timeoutMs: number; userAgent: string };
     tokens: { claudeCodeOauthToken: string | null };
     nexon: { apiKey: string | null };
+    /** FCM 서비스 계정 값. 비밀 파일이 없으면 null(알림만 꺼짐). */
+    push: PushSecret | null;
+}
+
+export interface PushSecret {
+    projectId: string;
+    clientEmail: string;
+    privateKey: string;
 }
 
 export interface LoadEnvOptions {
@@ -15,7 +23,7 @@ export interface LoadEnvOptions {
     runtimeBase?: string;
 }
 
-export type DataName = 'lol-patch' | 'lol-patch-previous' | 'lol-patch-attempts' | 'maple-sunday' | 'maple-sunday-attempts' | 'status';
+export type DataName = 'lol-patch' | 'lol-patch-previous' | 'lol-patch-attempts' | 'maple-sunday' | 'maple-sunday-attempts' | 'maple-sunday-push' | 'status';
 
 export interface JobStatus {
     lastRunAt: string;
@@ -151,6 +159,22 @@ export interface MapleConfig {
     maxBenefitLines: number;
     /** Claude 응답 검증: 혜택 한 줄의 글자 수 상한 */
     maxBenefitChars: number;
+    /** 새 공지 알림(FCM 주제 전송) 설정 */
+    push: MaplePushConfig;
+}
+
+export interface MaplePushConfig {
+    /** FCM 주제 이름(앱이 구독하는 값과 같아야 함) */
+    topic: string;
+    title: string;
+    /** 혜택이 비었을 때 본문의 혜택 자리에 쓰는 문구 */
+    fallbackBody: string;
+}
+
+/** `data/maple-sunday-push.json`: 알림을 이미 처리한(보냈거나 첫 실행에서 표시만 한) 마지막 공지. 이 URL이 아닌 새 공지가 나오면 한 번 보낸다. */
+export interface MapleSundayPush {
+    updatedAt: string;
+    lastUrl: string | null;
 }
 
 /** `data/maple-sunday-attempts.json`(비공개). `key`는 공지 url + Claude에 넘길 이미지 URL 목록의 JSON */

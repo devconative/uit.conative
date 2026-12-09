@@ -6,5 +6,6 @@
     "maxImagesPerNotice": 2,
     "maxClaudeAttemptsPerNotice": 3,
     "maxBenefitLines": 12,
-    "maxBenefitChars": 120
+    "maxBenefitChars": 120,
+    "push": { "topic": "maple-sunday", "title": "이번 주 썬데이 메이플", "fallbackBody": "혜택은 공지에서 확인해 주세요" }
 }

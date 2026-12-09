@@ -140,6 +140,16 @@ conative 모바일 앱이 `https://uit.conative.dev`의 GET API를 직접 읽어
 - 상태를 못 받았으면 이 줄만 생략하고 카드는 그대로.
 - 작업 이름: LoL 카드 `lol-patch`, 메이플 카드 `maple-sunday`.
 
+## 알림 (FCM 주제 `maple-sunday`)
+
+새 썬데이 메이플 공지가 올라와 저장되면 서버가 FCM **주제**로 알림을 한 번 보냅니다. 앱은 주제를 구독만 하고(기기 토큰을 이 서버로 보내지 않음, API는 계속 GET 전용), 알림을 켜는 사람만 구독합니다.
+
+- **주제 이름**: `maple-sunday`. 서버는 `src/config/maple.json`의 `push.topic`, 앱은 자기 설정에 같은 값을 둡니다(두 곳이 어긋나면 알림이 가지 않으니 바꿀 때 같이).
+- **메시지**: `notification.title` = "이번 주 썬데이 메이플"(`push.title`), `notification.body` = `기간 · 혜택 첫 줄`(예 `12.13(일) · 주문의 흔적 강화 비용 50% 할인`, 기간은 웹 카드 머리와 같은 표기이고 혜택이 비면 "혜택은 공지에서 확인해 주세요"), `data` = `{ "kind": "maple-sunday", "url": "<공지 원문 URL>" }`(FCM `data` 값은 문자열).
+- **보내는 때**: 새 공지(마지막으로 알린 공지와 다른 `url`)를 저장한 뒤 한 번. 같은 공지는 다시 보내지 않고, 서버가 알림을 처음 켠 실행에서는 이미 올라와 있던 공지를 보내지 않습니다. 혜택은 읽힌 뒤에 보내므로 공지가 올라온 시각보다 늦을 수 있습니다(수집 주기 `schedule.json` 60분 + 이미지 읽기).
+- **앱이 할 일**: 알림을 누르면 `data.kind === "maple-sunday"`로 썬데이 메이플을 보여 주는 화면으로 열고, 원문은 `data.url`(또는 API의 `event.url`)입니다. 같은 내용은 `GET /api/maple/sunday`로도 읽을 수 있습니다.
+- 서버 쪽 전송 실패는 `GET /api/status`의 `maple-sunday-push`에만 남고(카드 신선도 줄과 무관, `lastError` 문구는 보이지 않음) 카드·`maple-sunday` 상태에는 영향이 없습니다.
+
 ## 바뀌면
 
 이 문서와 `docs/reference.md` API 표를 같이 고치고, `docs/README.md` 결정 이력에 남깁니다. 앱 쪽 타입 사본(앱은 이 저장소의 `src/interfaces/index.ts`를 import할 수 없음)은 이 문서를 기준으로 맞춥니다.

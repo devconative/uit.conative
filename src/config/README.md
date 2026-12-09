@@ -26,12 +26,13 @@
 
 모양은 `*.example.json`을 복사해 만듭니다. 값은 출력·문서·로그에 옮기지 않습니다.
 
-| 파일              | 키                     | 쓰임                                                             |
-| ----------------- | ---------------------- | ---------------------------------------------------------------- |
-| `token-info.json` | `claudeCodeOauthToken` | 컨테이너 안 `claude` CLI 인증(`Env.tokens.claudeCodeOauthToken`) |
-| `nexon-info.json` | `apiKey`               | 넥슨 Open API(`Env.nexon.apiKey`)                                |
+| 파일              | 키                                     | 쓰임                                                             |
+| ----------------- | -------------------------------------- | ---------------------------------------------------------------- |
+| `token-info.json` | `claudeCodeOauthToken`                 | 컨테이너 안 `claude` CLI 인증(`Env.tokens.claudeCodeOauthToken`) |
+| `nexon-info.json` | `apiKey`                               | 넥슨 Open API(`Env.nexon.apiKey`)                                |
+| `push-info.json`  | `projectId`·`clientEmail`·`privateKey` | 새 썬데이 공지 앱 알림용 FCM 서비스 계정(`Env.push`)             |
 
-파일이 없으면 해당 값은 `null`입니다. `claudeCodeOauthToken`이 `null`이면 Claude를 부르는 작업이 "토큰이 없습니다"로 실패해 `status.json`에 남습니다. 토큰은 `claude` CLI 자식 프로세스의 환경(`CLAUDE_CODE_OAUTH_TOKEN`)에만 실리고 인자·로그·오류 메시지에는 들어가지 않습니다. 비밀 파일이 깨진 JSON이면 오류에는 파일 이름만 나옵니다(내용 조각 없음).
+파일이 없으면 해당 값은 `null`입니다(`push-info.json`이 없으면 알림만 꺼지고 수집은 그대로입니다). 파일이 있으면 세 키가 모두 문자열이어야 하고, 모양이 틀리면 시작하지 않습니다. `claudeCodeOauthToken`이 `null`이면 Claude를 부르는 작업이 "토큰이 없습니다"로 실패해 `status.json`에 남습니다. 토큰은 `claude` CLI 자식 프로세스의 환경(`CLAUDE_CODE_OAUTH_TOKEN`)에만 실리고 인자·로그·오류 메시지에는 들어가지 않습니다. 비밀 파일이 깨진 JSON이면 오류에는 파일 이름만 나옵니다(내용 조각 없음).
 
 ## 실행 인자와 병합 순서
 
@@ -87,19 +88,22 @@
 
 ## `maple.json` (메이플 수집, git 포함)
 
-| 키                                  | 뜻                                                                                                                                                                     |
-| ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `apiBaseUrl`                        | 넥슨 Open API 메이플스토리 기준 URL(끝 `/` 없음). `/notice-event`·`/notice-event/detail`을 붙임                                                                        |
-| `keyword`                           | 공지 제목에서 썬데이 메이플을 고르는 문구(포함 여부, 여러 개면 `date`가 가장 최근인 것)                                                                                |
-| `imageHosts`                        | 공지 이미지를 받아도 되는 호스트 목록(정확히 일치, `https`만). 현재 `lwi.nexon.com`                                                                                    |
-| `maxImageBytes`                     | 이미지 한 장 크기 상한(바이트, 기본 5000000 — 공지는 0.6~1.0MB, Claude 이미지 한도 아래)                                                                               |
-| `maxImagesPerNotice`                | Claude에 넘기는 이미지 수(앞에서부터, 넘으면 로그. 기본 2 — 지금까지 늘 1장)                                                                                           |
-| `maxClaudeAttemptsPerNotice`        | 같은 공지(+같은 이미지 목록)에서 Claude를 몇 번까지 시도할지(기본 3). 다 쓰면 "수동 재처리 필요"로 멈춤 — `data/maple-sunday-attempts.json` 삭제 뒤 `run maple-sunday` |
-| `maxBenefitLines`·`maxBenefitChars` | Claude 응답 검증: 혜택 줄 수·한 줄 글자 수 상한(기본 12·120)                                                                                                           |
+| 키                                            | 뜻                                                                                                                                                                     |
+| --------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `apiBaseUrl`                                  | 넥슨 Open API 메이플스토리 기준 URL(끝 `/` 없음). `/notice-event`·`/notice-event/detail`을 붙임                                                                        |
+| `keyword`                                     | 공지 제목에서 썬데이 메이플을 고르는 문구(포함 여부, 여러 개면 `date`가 가장 최근인 것)                                                                                |
+| `imageHosts`                                  | 공지 이미지를 받아도 되는 호스트 목록(정확히 일치, `https`만). 현재 `lwi.nexon.com`                                                                                    |
+| `maxImageBytes`                               | 이미지 한 장 크기 상한(바이트, 기본 5000000 — 공지는 0.6~1.0MB, Claude 이미지 한도 아래)                                                                               |
+| `maxImagesPerNotice`                          | Claude에 넘기는 이미지 수(앞에서부터, 넘으면 로그. 기본 2 — 지금까지 늘 1장)                                                                                           |
+| `maxClaudeAttemptsPerNotice`                  | 같은 공지(+같은 이미지 목록)에서 Claude를 몇 번까지 시도할지(기본 3). 다 쓰면 "수동 재처리 필요"로 멈춤 — `data/maple-sunday-attempts.json` 삭제 뒤 `run maple-sunday` |
+| `push.topic`·`push.title`·`push.fallbackBody` | 새 공지 알림(FCM 주제 전송): 주제 이름(앱이 구독하는 이름과 같아야 함, 바꾸면 앱도 같이), 알림 제목, 혜택이 비었을 때 본문의 혜택 자리 문구                            |
+| `maxBenefitLines`·`maxBenefitChars`           | Claude 응답 검증: 혜택 줄 수·한 줄 글자 수 상한(기본 12·120)                                                                                                           |
 
 키가 빠지거나 모르는 키가 있으면 시작하지 않습니다.
 
 **넥슨 API 키**: https://openapi.nexon.com 에서 로그인 → 애플리케이션 등록 → 키 발급. 받은 값을 `src/config/nexon-info.json`(`nexon-info.example.json` 복사, `{ "apiKey": "…" }`)에 넣고 `chmod 600`. 이 파일은 git에 올리지 않으며 값은 문서·로그에 옮기지 않습니다. 파일이 없으면 `maple-sunday`가 "넥슨 API 키 없음"으로 실패합니다.
+
+**FCM 서비스 계정(앱 알림)**: Firebase 콘솔에서 앱이 쓰는 프로젝트의 서비스 계정 키(JSON)를 만들어 `project_id`·`client_email`·`private_key`를 `src/config/push-info.json`(`push-info.example.json` 복사, 키 이름은 `projectId`·`clientEmail`·`privateKey`, `private_key`의 줄바꿈은 `\n` 그대로)에 넣고 `chmod 600`. 이 파일은 git에 올리지 않으며 값은 문서·로그·오류 메시지·`/api/status`에 옮기지 않습니다. 파일이 없으면 알림만 꺼집니다(수집·카드는 그대로, 상태 항목도 만들지 않음). 켜는 순서·확인은 `docs/backlog.md`.
 
 ## `prompts/lol-patch.md` (Claude 프롬프트)
 

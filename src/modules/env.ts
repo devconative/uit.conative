@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import type { Env, LoadEnvOptions } from '../interfaces';
+import type { Env, LoadEnvOptions, PushSecret } from '../interfaces';
 
 export type Shape = { [key: string]: 'string' | 'number' | 'boolean' | 'string[]' | 'array' | Shape };
 
@@ -14,10 +14,12 @@ const CONFIG_SHAPE: Shape = {
 };
 const TOKEN_SHAPE: Shape = { claudeCodeOauthToken: 'string' };
 const NEXON_SHAPE: Shape = { apiKey: 'string' };
+const PUSH_SHAPE: Shape = { projectId: 'string', clientEmail: 'string', privateKey: 'string' };
 
 const RUNTIME_FILE = 'config/runtime.json';
 const TOKEN_FILE = 'config/token-info.json';
 const NEXON_FILE = 'config/nexon-info.json';
+const PUSH_FILE = 'config/push-info.json';
 
 export type Json = { [key: string]: unknown };
 
@@ -82,10 +84,12 @@ export function loadEnv(options: LoadEnvOptions = {}): Env {
 
     const token = options.runtimeBase ? null : readSecret<{ claudeCodeOauthToken: string }>(TOKEN_FILE, TOKEN_SHAPE);
     const nexon = options.runtimeBase ? null : readSecret<{ apiKey: string }>(NEXON_FILE, NEXON_SHAPE);
+    const push = options.runtimeBase ? null : readSecret<PushSecret>(PUSH_FILE, PUSH_SHAPE);
     return {
-        ...(merged as unknown as Omit<Env, 'tokens' | 'nexon'>),
+        ...(merged as unknown as Omit<Env, 'tokens' | 'nexon' | 'push'>),
         tokens: { claudeCodeOauthToken: token?.claudeCodeOauthToken ?? null },
-        nexon: { apiKey: nexon?.apiKey ?? null }
+        nexon: { apiKey: nexon?.apiKey ?? null },
+        push
     };
 }
 

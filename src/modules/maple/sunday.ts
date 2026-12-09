@@ -11,7 +11,8 @@ const MAPLE_SHAPE: Shape = {
     maxImagesPerNotice: 'number',
     maxClaudeAttemptsPerNotice: 'number',
     maxBenefitLines: 'number',
-    maxBenefitChars: 'number'
+    maxBenefitChars: 'number',
+    push: { topic: 'string', title: 'string', fallbackBody: 'string' }
 };
 
 export function loadMapleConfig(file: string = MAPLE_FILE): MapleConfig {

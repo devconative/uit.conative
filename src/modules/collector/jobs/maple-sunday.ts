@@ -1,14 +1,26 @@
-import type { MapleConfig, MapleSundayAttempts, MapleSundayData, MapleSundayEvent, NoticeEvent, NoticeEventDetail } from '../../../interfaces';
+import type { MapleConfig, MapleSundayAttempts, MapleSundayData, MapleSundayEvent, MapleSundayPush, NoticeEvent, NoticeEventDetail } from '../../../interfaces';
 import { getEnv, isObject } from '../../env';
+import { buildPushMessage } from '../../maple/push';
 import { extractBenefits, extractImages, findSunday, loadMapleConfig } from '../../maple/sunday';
+import { errorMessage } from '../../scheduler';
+import { loadSchedule } from '../../scheduler/config';
 import { readData, writeData } from '../../store';
 import { runClaudeJson, type ClaudeImage } from '../services/claude';
+import { sendToTopic, type PushMessage } from '../services/fcm';
 import { fetchImage, fetchJson, HttpError } from '../services/http';
+import { recordStatus } from '../services/status';
+
+/** 알림 전송 결과를 남기는 상태 항목 이름(수집 작업 `maple-sunday`와 따로: 알림 실패가 카드의 "갱신 실패" 표시를 켜지 않게). */
+export const PUSH_STATUS = 'maple-sunday-push';
 
 export interface MapleSundayDeps {
     config: MapleConfig;
     apiKey: string | null;
     dataDir: string;
+    /** 알림 문구의 날짜 표기 시간대 */
+    timeZone: string;
+    /** FCM 주제 전송. null이면 알림 꺼짐(비밀 파일 없음). */
+    send: ((message: PushMessage) => Promise<void>) | null;
     now: () => Date;
     log: (message: string) => void;
     fetchJson: <T>(url: string, headers: Record<string, string>) => Promise<T>;
@@ -110,16 +122,45 @@ export async function runMapleSunday(deps: MapleSundayDeps): Promise<void> {
     }
     writeData('maple-sunday', data, deps.dataDir);
     deps.log(`[maple-sunday] ${data.event ? `${data.event.title} 저장: 혜택 ${data.event.benefits.length}줄` : '이번 주 썬데이 공지 없음'}`);
+    await notifyNewNotice(deps, data.event);
+}
+
+/**
+ * 새 공지(마지막으로 처리한 `lastUrl`과 다른 공지)를 저장한 뒤 한 번만 알린다. 수집 결과는 이미 저장돼 있어 전송 실패가 수집을 막지 않는다:
+ * 실패는 상태 `maple-sunday-push`에 고정 문구로만 남기고 `lastUrl`을 갱신하지 않아 다음 실행이 다시 시도한다.
+ * 기록 파일이 없는 첫 실행은 보내지 않고 지금 공지를 처리한 것으로만 표시한다(배포 직후 이미 올라온 공지로 알림이 가지 않게).
+ * 혜택은 이 시점에 정해진 값이다(Claude가 아직 못 읽었거나 실패했으면 여기까지 오지 않으므로 혜택이 정해진 뒤에 보낸다).
+ */
+async function notifyNewNotice(deps: MapleSundayDeps, event: MapleSundayEvent | null): Promise<void> {
+    if (deps.send === null) return;
+    const record = readData<MapleSundayPush>('maple-sunday-push', deps.dataDir);
+    const mark = (): void =>
+        writeData<MapleSundayPush>('maple-sunday-push', { updatedAt: deps.now().toISOString(), lastUrl: event?.url ?? null }, deps.dataDir);
+    if (record === null) return mark();
+    if (event === null || event.url === record.lastUrl) return;
+    try {
+        await deps.send(buildPushMessage(event, deps.config.push, deps.timeZone));
+    } catch (error) {
+        recordStatus(PUSH_STATUS, error, deps.dataDir);
+        deps.log(`[maple-sunday] 알림 전송 실패: ${errorMessage(error)}`);
+        return;
+    }
+    mark();
+    recordStatus(PUSH_STATUS, undefined, deps.dataDir);
+    deps.log('[maple-sunday] 알림 전송');
 }
 
 /** 운영 기본값으로 한 번 실행한다(작업 등록표용). */
 export function mapleSundayJob(): Promise<void> {
     const env = getEnv();
     const config = loadMapleConfig();
+    const secret = env.push;
     return runMapleSunday({
         config,
         apiKey: env.nexon.apiKey,
         dataDir: env.paths.data,
+        timeZone: loadSchedule().timeZone,
+        send: secret === null ? null : (message) => sendToTopic(secret, config.push.topic, message, env.http),
         now: () => new Date(),
         log: (message) => console.log(message),
         fetchJson: <T>(url: string, headers: Record<string, string>) => fetchJson<T>(url, headers),

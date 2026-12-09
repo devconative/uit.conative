@@ -94,6 +94,8 @@ describe('maple-sunday 작업', () => {
             config,
             apiKey: KEY,
             dataDir: dir,
+            timeZone: 'Asia/Seoul',
+            send: null,
             now: () => NOW,
             log: () => undefined,
             fetchJson: <T>(url: string, headers: Record<string, string>): Promise<T> => {
