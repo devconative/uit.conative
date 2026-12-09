@@ -1,7 +1,7 @@
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 
 vi.mock('node:child_process', () => ({ execFile: vi.fn() }));
 
@@ -196,6 +196,65 @@ describe('runClaudeJson 이미지 모드', () => {
         const error = await runClaudeJson('maple-sunday', '요청', isA, { env, images }).catch((e: Error) => e);
         expect((error as Error).message).not.toMatch(/Credit/);
         log.mockRestore();
+    });
+});
+
+describe('claude 표준 로그 줄', () => {
+    const limitText = "You've hit your weekly limit · resets 4am (Asia/Seoul)";
+    const limitJson = JSON.stringify({ type: 'result', is_error: true, result: limitText });
+    const exitError = Object.assign(new Error('Command failed'), { code: 1 });
+    let errorSpy: MockInstance<typeof console.error>;
+    let logSpy: MockInstance<typeof console.log>;
+    const lines = (spy: MockInstance<(...args: unknown[]) => void>): string[] => spy.mock.calls.map((call) => String(call[0]));
+
+    beforeEach(() => {
+        mockedExec.mockReset();
+        errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+        logSpy = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+    });
+
+    afterEach(() => {
+        errorSpy.mockRestore();
+        logSpy.mockRestore();
+    });
+    it('종료 코드 1 + 한도 JSON이면 한도 줄을 감지할 때마다 남긴다(두 번 불러도 두 줄)', async () => {
+        const run = runClaudeJson;
+        respond(limitJson, exitError);
+        await expect(run('lol-patch', '요청', isA, { env })).rejects.toThrow(/종료 코드 1/);
+        await expect(run('lol-patch', '요청', isA, { env })).rejects.toThrow(/종료 코드 1/);
+        expect(lines(errorSpy).filter((line) => line.startsWith('[claude:limit]'))).toEqual([
+            `[claude:limit] uit ${limitText}`,
+            `[claude:limit] uit ${limitText}`
+        ]);
+    });
+
+    it('종료 코드 1 + 빈 stdout이면 한도 줄이 없다', async () => {
+        const run = runClaudeJson;
+        respond('', exitError);
+        await expect(run('lol-patch', '요청', isA, { env })).rejects.toThrow(/종료 코드 1/);
+        expect(lines(errorSpy).some((line) => line.includes('[claude:limit]'))).toBe(false);
+    });
+
+    it('종료 코드 0 + is_error 한도 문구면 한도 줄을 남긴다', async () => {
+        const run = runClaudeJson;
+        respond(limitJson);
+        await expect(run('lol-patch', '요청', isA, { env })).rejects.toThrow(/오류를 돌려줬습니다/);
+        expect(lines(errorSpy)).toContain(`[claude:limit] uit ${limitText}`);
+    });
+
+    it('성공하면 사용량 줄(비용 포함)만 남기고 한도 줄은 없다', async () => {
+        const run = runClaudeJson;
+        respond(JSON.stringify({ is_error: false, result: '{"a":1}', total_cost_usd: 0.0123, usage: { input_tokens: 5, output_tokens: 7 } }));
+        await run('lol-patch', '요청', isA, { env });
+        expect(lines(logSpy)).toEqual(['[claude:usage] model=sonnet cost=0.0123 usage={"input_tokens":5,"output_tokens":7}']);
+        expect(lines(errorSpy).some((line) => line.includes('[claude:limit]'))).toBe(false);
+    });
+
+    it('이미지 모드(stream-json)에서 종료 코드 1이어도 result 줄의 한도 문구를 남긴다', async () => {
+        const run = runClaudeJson;
+        respond(`${JSON.stringify({ type: 'system' })}\n${limitJson}\n`, exitError);
+        await expect(run('maple-sunday', '요청', isA, { env, images: [{ mediaType: 'image/png', data: Buffer.from('x') }] })).rejects.toThrow(/종료 코드 1/);
+        expect(lines(errorSpy)).toContain(`[claude:limit] uit ${limitText}`);
     });
 });
 

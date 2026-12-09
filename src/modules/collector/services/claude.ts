@@ -21,7 +21,41 @@ export function loadClaudeConfig(file: string = CLAUDE_FILE): ClaudeConfig {
     return config as unknown as ClaudeConfig;
 }
 
-function run(env: Env, config: ClaudeConfig, args: string[], prompt: string, token: string): Promise<string> {
+const LIMIT_PATTERN = /hit your .*limit/i;
+// 한도 안내는 감지할 때마다 남기고, 알림 중복은 운영 모니터가 거른다.
+
+/** CLI stdout(JSON 한 덩어리 또는 stream-json 줄들)에서 result 객체를 찾는다. 읽을 수 없으면 undefined. */
+function parseOuter(stdout: string): Record<string, unknown> | undefined {
+    const parse = (text: string): unknown => {
+        try {
+            return JSON.parse(text);
+        } catch {
+            return undefined;
+        }
+    };
+    const whole = parse(stdout);
+    if (isObject(whole)) return whole;
+    for (const line of stdout.split('\n').reverse()) {
+        const parsed = parse(line);
+        if (isObject(parsed) && parsed.type === 'result') return parsed;
+    }
+    return undefined;
+}
+
+/** 모니터가 읽는 표준 줄: 사용량(`[claude:usage]`, 실패한 호출도 비용이 든다)과 구독 한도(`[claude:limit]`). */
+function logOutcome(stdout: string, model: string): void {
+    const outer = parseOuter(stdout);
+    if (outer === undefined) return;
+    if (typeof outer.total_cost_usd === 'number') {
+        console.log(`[claude:usage] model=${model} cost=${outer.total_cost_usd} usage=${JSON.stringify(outer.usage)}`);
+    }
+    if (outer.is_error === true && typeof outer.result === 'string' && LIMIT_PATTERN.test(outer.result)) {
+        const text = outer.result.trim();
+        console.error(`[claude:limit] uit ${text}`);
+    }
+}
+
+function run(env: Env, config: ClaudeConfig, args: string[], prompt: string, token: string, model: string): Promise<string> {
     return new Promise((resolvePromise, reject) => {
         const child = execFile(
             env.ai.claudeBin,
@@ -29,6 +63,7 @@ function run(env: Env, config: ClaudeConfig, args: string[], prompt: string, tok
             // 토큰은 자식 프로세스 환경에만 싣는다(인자·로그·오류 메시지에 넣지 않음).
             { env: { ...process.env, CLAUDE_CODE_OAUTH_TOKEN: token }, timeout: env.ai.timeoutMs },
             (error, stdout, stderr) => {
+                logOutcome(String(stdout), model);
                 if (error) {
                     if (stderr) console.error(`[claude] stderr: ${String(stderr).slice(0, config.logChars.stderr)}`);
                     reject(
@@ -91,14 +126,14 @@ export async function runClaudeJson<T>(
     const model = config.tasks[task].model;
     let stdout: string;
     if (images.length === 0) {
-        stdout = await run(env, config, [...config.args, ...config.textArgs, '--model', model], prompt, token);
+        stdout = await run(env, config, [...config.args, ...config.textArgs, '--model', model], prompt, token, model);
     } else {
         const content = [
             ...images.map((image) => ({ type: 'image', source: { type: 'base64', media_type: image.mediaType, data: image.data.toString('base64') } })),
             { type: 'text', text: prompt }
         ];
         const message = JSON.stringify({ type: 'user', message: { role: 'user', content } }) + '\n';
-        stdout = await run(env, config, [...config.args, ...config.imageArgs, '--model', model], message, token);
+        stdout = await run(env, config, [...config.args, ...config.imageArgs, '--model', model], message, token, model);
     }
 
     let outer: unknown;

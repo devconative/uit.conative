@@ -41,7 +41,7 @@
 
 ## Claude 구독 사용량
 
-- 요약은 운영자의 Claude 구독으로 `claude` CLI를 부릅니다(모델·인자 `src/config/claude.json`, 프롬프트 `src/config/prompts/*.md`). **실제 CLI를 수동으로 부르지 않고 테스트는 `execFile` 모킹**. 같은 패치는 다시 처리하지 않습니다.
+- 요약은 운영자의 Claude 구독으로 `claude` CLI를 부릅니다(모델·인자 `src/config/claude.json`, 프롬프트 `src/config/prompts/*.md`). **실제 CLI를 수동으로 부르지 않고 테스트는 `execFile` 모킹**. 같은 패치는 다시 처리하지 않습니다. 호출마다 stdout에 `[claude:usage] … cost=…` 줄, 구독 한도에 걸리면 stderr에 `[claude:limit] uit <문구>` 줄(감지할 때마다 한 줄, 중복 알림은 운영 모니터가 거름)을 남깁니다(상세 `docs/reference.md`).
 
 ## 운영 (Docker) — Task 8
 
