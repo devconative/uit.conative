@@ -25,9 +25,11 @@
 
 ## 브랜치와 커밋
 
-- **개발은 `dev`, 운영은 `main`**, `dev` → `main` 한 방향. `main`에 직접 커밋하지 않습니다.
-- 운영 전(Task 1~7)에는 메인 체크아웃의 `dev`에서 작업합니다. 운영을 시작하면(Task 8 뒤) 메인 체크아웃은 컨테이너가 설정을 마운트하고 이미지를 빌드하는 곳이라 **`main`에 두고**, 파일 수정은 작업 트리(`git worktree add .claude/worktrees/<이름> -b worktree-<이름> dev`)에서 합니다.
-- 흐름: 커밋 → `dev`(작업 트리면 `git rebase dev` → `git push . HEAD:dev`) → `git push -u origin dev`. `main` 병합(`git merge --ff-only dev` → `git push -u origin main`)은 운영자가 요청할 때.
+- 전역 Git Branch Rules를 따릅니다. 이 저장소의 세부:
+  - **개발은 `dev`, 운영은 `live`**, `dev` → `live` 한 방향. `live`에 직접 커밋하지 않습니다.
+  - 메인 체크아웃은 컨테이너가 설정을 마운트하고 이미지를 빌드하는 곳이라 **`live`에 두고**, 파일 수정은 작업 트리(`git worktree add .claude/worktrees/<이름> -b worktree-<이름> dev`)에서 합니다.
+  - 흐름: 커밋 → 작업 트리에서 `git rebase dev` → `git push . HEAD:dev` → `git push -u origin dev`. 끝나면 "라이브로 병합·푸시할까요?"라고 묻습니다.
+  - `live` 병합은 메인 체크아웃에서 `git merge --ff-only dev` → `git push origin live`. 배포(`docker compose build`, 컨테이너 다시 만들기)는 따로 묻습니다.
 - **비밀 값 파일은 git 제외**(`src/config/token-info.json`·`nexon-info.json`·`push-info.json`, 모양만 `*.example.json`). 값은 출력·문서·로그·테스트 픽스처에 옮기지 않습니다(키 이름만).
 
 ## 구조 (Task 1에서 만듦)
@@ -46,7 +48,7 @@
 ## 운영 (Docker) — Task 8
 
 - 이미지 하나(`Dockerfile`, 3단계: `claude` CLI를 고정 버전·SHA256 검증으로 받기 → 빌드 → `node:26.4.0-slim` 실행 이미지, 비root `node`, `WORKDIR /app/src`)를 `compose.yaml`의 `web`(기본 CMD `node dist/bin/www.js`)과 `scheduler`(`node dist/bin/scheduler.js`)가 씁니다. `src/config`는 이미지에 넣지 않고 읽기 전용으로 마운트합니다(비밀 파일 포함). 자세한 것은 `docs/reference.md` "Docker".
-- 컨테이너 `web`(`127.0.0.1:8070`)·`scheduler`. 기동·배포는 운영자 맥의 운영 스크립트가 합니다(저장소 밖). 반영은 `main` 병합 뒤 웹·스케줄러를 각각 다시 만듭니다. 스케줄러는 다시 뜰 때 작업이 한 번 돌고 Claude를 부를 수 있습니다.
+- 컨테이너 `web`(`127.0.0.1:8070`)·`scheduler`. 기동·배포는 운영자 맥의 운영 스크립트가 합니다(저장소 밖). 반영은 `live` 병합 뒤 웹·스케줄러를 각각 다시 만듭니다. 스케줄러는 다시 뜰 때 작업이 한 번 돌고 Claude를 부를 수 있습니다.
 - 운영자 작업: `docs/backlog.md`의 "운영자가 할 일 (순서대로)" 참고.
 
 ## 검증 (완료라고 말하기 전에)

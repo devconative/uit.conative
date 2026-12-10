@@ -2,17 +2,17 @@
 
 ## 구현(계획 Task)
 
-구현은 모두 끝났습니다. 1단계(Task 1~8 1단계, `lol-patch` Claude 시도 상한 포함)는 `main`에 병합됐고, 2단계(시즌 전환 대비·신선도 표시·아이템 변경·이전 패치 하나 보기·카드 추가 가이드, 계획 Task 1~6)와 Task 7 최종 리뷰 수정이 `dev`에 있습니다. 남은 것은 운영자 승인 뒤 `dev` → `main` 병합(0번)과 아래 운영자 작업입니다.
+구현은 모두 끝났습니다. 1단계(Task 1~8 1단계, `lol-patch` Claude 시도 상한 포함)는 `live`에 병합됐고, 2단계(시즌 전환 대비·신선도 표시·아이템 변경·이전 패치 하나 보기·카드 추가 가이드, 계획 Task 1~6)와 Task 7 최종 리뷰 수정이 `dev`에 있습니다. 남은 것은 운영자 승인 뒤 `dev` → `live` 병합(0번)과 아래 운영자 작업입니다.
 
 ## 운영자가 할 일 (순서대로)
 
 > **진행 상황(2026-12-02)**: 0~7번 완료(웹·스케줄러 기동, 외부 주소 200, 첫 수집 26.23 챔피언 13명·아이템 1개, 판정 14개 원문과 일치). 2번(넥슨 키)도 같은 날 넣어 `maple-sunday` 정상 수집(그 주 썬데이 공지 없음 → `event: null`). **운영자 작업은 모두 끝났습니다.** 아래 절차는 새 컴퓨터로 옮기거나 다시 세울 때도 그대로 씁니다.
 
-### 0. `main` 최신화
+### 0. `live` 최신화
 
-- **무엇을**: 운영자가 "main 병합해 줘"라고 승인하면 Claude Code가 `dev` → `main`을 병합·push합니다(`git merge --ff-only dev` → `git push -u origin main`, `CLAUDE.md` 규칙). 운영자는 메인 체크아웃(`main`)에서 최신 상태를 받습니다.
-- **명령**: `git pull --ff-only` (메인 체크아웃, `main`)
-- **확인 방법**: `git log main -1`이 `dev`와 같고 `git status`가 깨끗합니다. 그 뒤 메인 체크아웃은 `main`에 두고(컨테이너가 설정을 마운트·이미지를 빌드하는 곳) 파일 수정은 작업 트리에서 합니다.
+- **무엇을**: 운영자가 "라이브 반영해 줘"라고 승인하면 Claude Code가 `dev` → `live`를 병합·push합니다(`git merge --ff-only dev` → `git push origin live`, `CLAUDE.md` 규칙). 운영자는 메인 체크아웃(`live`)에서 최신 상태를 받습니다.
+- **명령**: `git pull --ff-only` (메인 체크아웃, `live`)
+- **확인 방법**: `git log live -1`이 `dev`와 같고 `git status`가 깨끗합니다. 그 뒤 메인 체크아웃은 `live`에 두고(컨테이너가 설정을 마운트·이미지를 빌드하는 곳) 파일 수정은 작업 트리에서 합니다.
 
 명령은 저장소 루트(`compose.yaml`이 있는 곳)에서 실행합니다. 비밀 값은 아래 파일 외에는 어디에도 붙여 넣지 않습니다(채팅·문서·로그·명령 인자 포함).
 
@@ -77,7 +77,7 @@
 - **이전 패치 확인**: 첫 배포에서는 `curl -s 127.0.0.1:8070/api/lol/patch/previous`가 `{"updatedAt":null,"patch":null}`이고 웹에 "이전 패치" 버튼이 **보이지 않는 것이 정상**입니다(직전 패치 저장본이 아직 없음). 다음 새 패치가 저장된 뒤에 "이전 패치 (26.xx)" 버튼이 나타납니다.
 - **틀렸을 때**: 운영 데이터 볼륨의 `data/lol-patch.json`과 `data/lol-patch-attempts.json`을 지우고(**`data/lol-patch-previous.json`은 지우지 않습니다**; 볼륨 이름이면 `docker compose exec scheduler sh -c "rm -f data/lol-patch.json data/lol-patch-attempts.json"`, 호스트 경로면 그 폴더에서 직접) `docker compose exec scheduler node dist/bin/scheduler.js run lol-patch`(Claude를 한 번 부름, 그때까지 LoL 카드는 빈 안내; 스케줄러가 떠 있는 중에 실행해도 안전합니다 — 잠금이 순서대로 실행시킴). 프롬프트·규칙을 고쳤다면 **먼저 배포한 뒤에** 합니다. 어떤 챔피언이 어떻게 틀렸는지 Claude Code에 알려 주면 규칙·프롬프트를 개선합니다. 상한을 더 올리려면 `src/config/lol.json`의 `maxClaudeAttemptsPerVersion`.
 
-운영 중 반영 방법: 파일 수정은 작업 트리에서 하고 `main` 병합 뒤 운영자가 `docker compose build` 후 `web`·`scheduler`를 각각 다시 만듭니다(`docker compose up -d --force-recreate web scheduler`). 스케줄러는 다시 뜰 때 작업이 한 번 돌고 Claude를 부를 수 있습니다.
+운영 중 반영 방법: 파일 수정은 작업 트리에서 하고 `live` 병합 뒤 운영자가 `docker compose build` 후 `web`·`scheduler`를 각각 다시 만듭니다(`docker compose up -d --force-recreate web scheduler`). 스케줄러는 다시 뜰 때 작업이 한 번 돌고 Claude를 부를 수 있습니다.
 
 ## 운영자가 정할 것
 
@@ -88,7 +88,7 @@
 ## Claude Code에 맡길 수 있는 것
 
 - `dev`를 origin에 push.
-- `main` 병합(0번).
+- `live` 병합(0번).
 - 넥슨 키 발급 뒤 실제 응답으로 픽스처·필드 확인(2번).
 - 운영 맥이 Intel(x64)이면 x64 이미지 확인: arm64에서만 검증했습니다. 비대화형 세션에서 x64 빌드를 시도했을 때 Docker Desktop 키체인 접근이 막혀 못 했으니, 필요하면 대화형 터미널에서 `docker buildx build --platform linux/amd64 .`를 실행해 보세요(첫 빌드에서 `claude --version`도 확인).
 
@@ -101,7 +101,7 @@
 
 ## 후보 / 알아 둘 점
 
-- **설정과 이미지는 함께 움직입니다**: 컨테이너는 메인 체크아웃의 `src/config`를 그대로 마운트하고 설정 로더가 모르는 키를 거부하므로, 새 설정 키(예: 2026-12-02 `api.corsOrigins`)가 들어간 커밋을 `main`에 병합하면 곧바로 웹·스케줄러를 **모두** 다시 배포합니다. 옛 이미지로 되돌릴 때는 `runtime.json` 등 설정도 그 커밋으로 되돌려야 시작합니다.
+- **설정과 이미지는 함께 움직입니다**: 컨테이너는 메인 체크아웃의 `src/config`를 그대로 마운트하고 설정 로더가 모르는 키를 거부하므로, 새 설정 키(예: 2026-12-02 `api.corsOrigins`)가 들어간 커밋을 `live`에 병합하면 곧바로 웹·스케줄러를 **모두** 다시 배포합니다. 옛 이미지로 되돌릴 때는 `runtime.json` 등 설정도 그 커밋으로 되돌려야 시작합니다.
 
 - **알려진 한계(그대로 둠, 썬데이 `lastEvent`)**: 같은 이벤트인지는 `url`로만 봅니다. 넥슨 목록이 잠깐 비는 등으로 진행 중인 이벤트가 저장본 `lastEvent`로 넘어가도 API는 끝난 것만 내보내므로 화면에는 영향이 없습니다. 어두운 테마에서 "지난주 · 종료" 배지 배경 대비가 낮지만 글자·점선 테두리로 구분됩니다.
 
@@ -112,7 +112,7 @@
 
 ## 썬데이 메이플 이미지 읽기 배포 뒤 확인 (2026-12-05)
 
-- **무엇을**: `main` 병합 뒤 `docker compose build` 하고 웹·스케줄러를 **함께** 다시 만듭니다(`docker compose up -d --force-recreate web scheduler`). 설정 키(`claude.json`·`maple.json`)가 바뀌어 옛 이미지와는 시작하지 못합니다. 스케줄러가 뜨며 `maple-sunday`가 한 번 돌고 이번 주 공지가 있으면 Claude(haiku)를 한 번 부릅니다.
+- **무엇을**: `live` 병합 뒤 `docker compose build` 하고 웹·스케줄러를 **함께** 다시 만듭니다(`docker compose up -d --force-recreate web scheduler`). 설정 키(`claude.json`·`maple.json`)가 바뀌어 옛 이미지와는 시작하지 못합니다. 스케줄러가 뜨며 `maple-sunday`가 한 번 돌고 이번 주 공지가 있으면 Claude(haiku)를 한 번 부릅니다.
 - **확인 방법**: `/api/status`의 `maple-sunday`에 `lastSuccessAt`, `/api/maple/sunday`의 `benefits`를 **공지 이미지와 직접 대조**합니다(12-06 공지(1424)는 수동 교정한 5줄과 비교). 몇 주 동안 매주 대조해 haiku가 틀리면 `tasks.maple-sunday.model`만 `sonnet`으로 바꿉니다.
 - **안 될 때**: `lastError`가 `Claude 시도 상한(3회) — 수동 재처리 필요`이면 원인(`docker logs conative-uit-scheduler`)을 보고 `data/maple-sunday-attempts.json`을 지운 뒤 `run maple-sunday`. 새 공지 직후 잠깐 혜택이 비어(`[]`) 보이는 것은 정상입니다(먼저 저장 → Claude 뒤 채움).
 
@@ -128,6 +128,6 @@
 ## 썬데이 메이플 앱 알림 켜기 (2026-12-09)
 
 - **무엇을**: 새 공지를 저장한 뒤 FCM 주제 `maple-sunday`로 알림을 보냅니다. 서비스 계정 비밀 파일이 있어야 켜지고, 없으면 알림만 꺼집니다(수집·카드는 그대로). 앱이 같은 주제를 구독하는 새 빌드가 있어야 받을 수 있습니다.
-- **순서**: ① 앱이 쓰는 Firebase 프로젝트에서 서비스 계정 키(JSON)를 만들어 `src/config/push-info.example.json`을 복사한 `src/config/push-info.json`에 `projectId`·`clientEmail`·`privateKey`를 넣고 `chmod 600`(메인 체크아웃의 설정 폴더 — 컨테이너가 읽기 전용으로 마운트) ② `main` 병합 뒤 스케줄러를 다시 만듭니다(`maple.json`에 새 키 `push`가 생겨 웹도 같은 설정을 읽으므로 **웹·스케줄러 모두** 다시 만듦). 다시 뜨면 작업이 한 번 돌아 `data/maple-sunday-push.json`을 만들고 **그 실행에서는 보내지 않습니다**(이미 올라온 공지는 표시만).
+- **순서**: ① 앱이 쓰는 Firebase 프로젝트에서 서비스 계정 키(JSON)를 만들어 `src/config/push-info.example.json`을 복사한 `src/config/push-info.json`에 `projectId`·`clientEmail`·`privateKey`를 넣고 `chmod 600`(메인 체크아웃의 설정 폴더 — 컨테이너가 읽기 전용으로 마운트) ② `live` 병합 뒤 스케줄러를 다시 만듭니다(`maple.json`에 새 키 `push`가 생겨 웹도 같은 설정을 읽으므로 **웹·스케줄러 모두** 다시 만듦). 다시 뜨면 작업이 한 번 돌아 `data/maple-sunday-push.json`을 만들고 **그 실행에서는 보내지 않습니다**(이미 올라온 공지는 표시만).
 - **확인 방법**: `docker compose exec scheduler ls data/maple-sunday-push.json`(값은 읽지 않음), `/api/status`에 `maple-sunday-push`는 알림을 실제로 보내려 한 뒤에야 생깁니다(첫 알림 전에는 없음). 실제 수신은 다음 새 썬데이 공지(보통 금요일) 때 앱 새 빌드에서 확인합니다. 먼저 바로 확인하려면 `data/maple-sunday-push.json`의 `lastUrl`을 다른 값으로 바꾸고 `docker compose exec scheduler node dist/bin/scheduler.js run maple-sunday`(이번 주 공지가 있을 때, Claude가 불릴 수 있음).
 - **안 될 때**: `maple-sunday-push`의 `lastError`: `FCM 토큰 교환 실패 (HTTP 4xx)`는 `clientEmail`·`privateKey` 확인(키가 폐기됐는지), `FCM 전송 실패 (HTTP 403/404)`는 서비스 계정 권한(FCM 전송)·`projectId`·Firebase Cloud Messaging API 사용 설정 확인, `FCM 서명 실패`는 `privateKey` 형식(줄바꿈 `\n`). 실패하면 `lastUrl`이 그대로라 60분 뒤 자동으로 다시 시도합니다.
