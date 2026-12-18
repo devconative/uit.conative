@@ -265,7 +265,8 @@ export interface NeopleAvatar {
         itemName: string;
         itemRarity: string;
         clone: { itemId: string; itemName: string } | null;
-        emblems: { slotNo: number; slotColor: string; itemId: string; itemName: string; itemRarity: string }[];
+        // 엠블렘 칸이 없는 슬롯(예: 오라 스킨 아바타)은 null
+        emblems: { slotNo: number; slotColor: string; itemId: string; itemName: string; itemRarity: string }[] | null;
         optionAbility: string | null;
     }[];
 }

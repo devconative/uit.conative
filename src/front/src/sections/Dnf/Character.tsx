@@ -172,7 +172,8 @@ function AvatarSlot({ item }: { item: DnfAvatarItem }) {
     const title = `${item.slotName} · ${item.itemName}${item.clone ? ` (${DNF_TEXT.cloneLabel}: ${item.clone.itemName})` : ''}`;
     return (
         <span className={styles.avatarSlot}>
-            <ItemIcon src={item.imageUrl} title={title} rarity={item.itemRarity} />
+            {/* 클론 아바타는 아이템 그림이 "CLONE" 상자라, 겉모습인 클론 대상 그림을 보여 준다 */}
+            <ItemIcon src={item.clone?.imageUrl ?? item.imageUrl} title={title} rarity={item.itemRarity} />
             <span className={styles.emblems}>
                 {item.emblems.map((e) => (
                     <span key={e.slotNo} className={styles.emblemDot} style={{ background: emblemColor(e.slotColor) }} title={e.itemName} />

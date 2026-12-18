@@ -270,6 +270,8 @@ describe('GET /api/dnf/characters/:serverId/:characterId', () => {
         expect(avatar).toHaveLength(3);
         expect(avatar[0]).toMatchObject({ slotName: '모자 아바타', clone: { itemName: '가짜 모자' }, optionAbility: '힘 55 증가' });
         expect(avatar[0].emblems[0]).toMatchObject({ slotColor: '붉은빛', itemName: '찬란한 붉은빛 엠블렘[힘]' });
+        // 실제 응답에서 엠블렘 칸이 없는 슬롯은 emblems가 null(2026-12-18 확인)
+        expect(avatar[avatar.length - 1].emblems).toEqual([]);
         expect(avatar[1].clone).toBeNull();
         expect(creature.artifacts.map((a: { slotColor: string }) => a.slotColor)).toEqual(['RED', 'BLUE', 'GREEN']);
         expect(creature.clone.itemName).toBe('가짜 크리쳐 스킨');

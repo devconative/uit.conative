@@ -114,7 +114,7 @@ export function createShaper(config: DnfConfig) {
                 itemName: item.itemName,
                 itemRarity: item.itemRarity,
                 clone: item.clone ? { itemId: item.clone.itemId, itemName: item.clone.itemName, imageUrl: itemImage(item.clone.itemId) } : null,
-                emblems: item.emblems.map((emblem) => ({
+                emblems: (item.emblems ?? []).map((emblem) => ({
                     slotNo: emblem.slotNo,
                     slotColor: emblem.slotColor,
                     itemId: emblem.itemId,
