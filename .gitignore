@@ -8,4 +8,5 @@ src/data/
 src/config/token-info.json
 src/config/nexon-info.json
 src/config/push-info.json
+src/config/neople-info.json
 .superpowers/
