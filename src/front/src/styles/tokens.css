@@ -41,3 +41,22 @@
         --color-warn: #8a5300;
     }
 }
+
+/* 던파 장비 등급 색(장비창은 두 테마 모두 어두운 바탕이라 한 벌) */
+:root {
+    --rarity-common: #b8bcc4;
+    --rarity-uncommon: #5ec8f2;
+    --rarity-rare: #b36bff;
+    --rarity-unique: #ff6fb5;
+    --rarity-legendary: #ff9a2e;
+    --rarity-epic: #ffd23f;
+    --rarity-primal: #3fe0b0;
+    --rarity-chronicle: #ff5a5a;
+
+    --dnf-window-bg: #0c1426;
+    --dnf-window-row: #121c33;
+    --dnf-gold: #c9a24a;
+    --dnf-gold-dim: #6e5a2c;
+    --dnf-text: #dfe5f1;
+    --dnf-text-muted: #8f9bb3;
+}

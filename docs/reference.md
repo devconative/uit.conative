@@ -123,6 +123,10 @@ src/
 
 `key`는 Data Dragon 챔피언 id(아이콘 URL용)이고 못 맞추면 `null`입니다. 수집이 실패하면 이전 파일이 그대로라 응답도 이전 값입니다(`updatedAt`으로 신선도 확인). 응답에 쓰는 캐시 초는 `src/config/runtime.json`의 `api.cacheMaxAgeSec`. CORS: `runtime.json`의 `api.corsOrigins`에 있는 출처(운영 `https://www.conative.dev`, www 개발 `http://localhost:8080`)에만 `Access-Control-Allow-Origin`을 돌려줍니다(`src/modules/cors.ts`, `/api`만, `Vary: Origin`). 쿠키·인증이 없는 단순 GET이라 preflight는 없습니다. 네이티브 앱에는 필요 없습니다.
 
+### 던파 웹 화면 (`src/front/src/sections/Dnf/`)
+
+경로는 `location.pathname`으로 직접 갈라 씁니다(라우터 라이브러리 없음, `route.ts`). `/dnf` = 검색, `/dnf/<serverId>/<characterId>` = 장비창(공유 링크, 봇이 이 주소를 보냄), 그 밖은 홈 그대로. 서버가 모든 경로에 `index.html`을 돌려줍니다. 장비창은 인벤토리·서약·아바타·크리쳐 4탭이고, 이미지는 API의 `imageUrl`만 쓰며(게임 UI 그림 없음) 못 받으면 중립 상자로 대신합니다. 등급 색은 `styles/tokens.css`의 `--rarity-*`, 문구는 `sections/Dnf/texts.ts`. 모든 던파 화면 아래에 "데이터 출처: 네오플 오픈 API"(약관).
+
 ### 던파 API (`/api/dnf/*`, `routes/dnf.ts`, `modules/dnf/`)
 
 네오플 Open API를 **사용자가 검색할 때만** 부르는 조회 API입니다(저장 파일·수집 작업 없음). 키는 서버만 갖고 헤더 `apikey`로만 보내며(URL·로그·오류에 없음), 결과는 **메모리 TTL 캐시**에만 둡니다(디스크 저장 금지, 약관). 응답 타입은 `interfaces/dnf.ts`(`DnfSearchItem`·`DnfCharacterResponse` 등, 봇과 웹이 읽는 계약 — 필드는 더하기만). 설정은 `src/config/dnf.json`(`src/config/README.md`).
