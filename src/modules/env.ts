@@ -14,11 +14,13 @@ const CONFIG_SHAPE: Shape = {
 };
 const TOKEN_SHAPE: Shape = { claudeCodeOauthToken: 'string' };
 const NEXON_SHAPE: Shape = { apiKey: 'string' };
+const NEOPLE_SHAPE: Shape = { apiKey: 'string' };
 const PUSH_SHAPE: Shape = { projectId: 'string', clientEmail: 'string', privateKey: 'string' };
 
 const RUNTIME_FILE = 'config/runtime.json';
 const TOKEN_FILE = 'config/token-info.json';
 const NEXON_FILE = 'config/nexon-info.json';
+const NEOPLE_FILE = 'config/neople-info.json';
 const PUSH_FILE = 'config/push-info.json';
 
 export type Json = { [key: string]: unknown };
@@ -84,11 +86,14 @@ export function loadEnv(options: LoadEnvOptions = {}): Env {
 
     const token = options.runtimeBase ? null : readSecret<{ claudeCodeOauthToken: string }>(TOKEN_FILE, TOKEN_SHAPE);
     const nexon = options.runtimeBase ? null : readSecret<{ apiKey: string }>(NEXON_FILE, NEXON_SHAPE);
+    const neople = options.runtimeBase ? null : readSecret<{ apiKey: string }>(NEOPLE_FILE, NEOPLE_SHAPE);
     const push = options.runtimeBase ? null : readSecret<PushSecret>(PUSH_FILE, PUSH_SHAPE);
     return {
-        ...(merged as unknown as Omit<Env, 'tokens' | 'nexon' | 'push'>),
+        ...(merged as unknown as Omit<Env, 'tokens' | 'nexon' | 'neople' | 'push'>),
         tokens: { claudeCodeOauthToken: token?.claudeCodeOauthToken ?? null },
         nexon: { apiKey: nexon?.apiKey ?? null },
+        // 키를 비워 둔 파일은 없는 것과 같다(예시 파일을 복사만 한 상태)
+        neople: { apiKey: neople?.apiKey || null },
         push
     };
 }

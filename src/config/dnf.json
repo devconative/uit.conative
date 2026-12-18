@@ -1,0 +1,12 @@
+{
+    "baseUrl": "https://api.neople.co.kr/df",
+    "imageBaseUrl": "https://img-api.neople.co.kr/df",
+    "webBaseUrl": "https://uit.conative.dev",
+    "timeoutMs": 10000,
+    "cacheTtlSec": 300,
+    "cacheMaxEntries": 500,
+    "serversTtlSec": 86400,
+    "searchLimitMax": 10,
+    "rateLimitPerMin": 30,
+    "characterZoom": 1
+}

@@ -1,14 +1,14 @@
 {
- "serverId": "cain",
- "characterId": "00000000000000000000000000000001",
- "characterName": "가짜검사",
- "level": 115,
- "jobId": "00000000000000000000000000000384",
- "jobGrowId": "00000000000000000000000000000385",
- "jobName": "귀검사(여)",
- "jobGrowName": "眞 소드마스터",
- "fame": 100000,
- "adventureName": "가짜모험단",
- "guildId": null,
- "guildName": null
+    "serverId": "cain",
+    "characterId": "00000000000000000000000000000001",
+    "characterName": "가짜검사",
+    "level": 115,
+    "jobId": "00000000000000000000000000000384",
+    "jobGrowId": "00000000000000000000000000000385",
+    "jobName": "귀검사(여)",
+    "jobGrowName": "眞 소드마스터",
+    "fame": 100000,
+    "adventureName": "가짜모험단",
+    "guildId": null,
+    "guildName": null
 }

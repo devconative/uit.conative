@@ -1,57 +1,57 @@
 {
- "serverId": "cain",
- "characterId": "00000000000000000000000000000001",
- "characterName": "가짜검사",
- "level": 115,
- "jobId": "00000000000000000000000000000384",
- "jobGrowId": "00000000000000000000000000000385",
- "jobName": "귀검사(여)",
- "jobGrowName": "眞 소드마스터",
- "fame": 100000,
- "adventureName": "가짜모험단",
- "guildId": null,
- "guildName": null,
- "avatar": [
-  {
-   "slotId": "HEADGEAR",
-   "slotName": "모자 아바타",
-   "itemId": "0000000000000000000000000000004c",
-   "itemName": "레어 모자 클론 아바타",
-   "itemRarity": "레어",
-   "clone": {
-    "itemId": "00000000000000000000000000000050",
-    "itemName": "가짜 모자"
-   },
-   "optionAbility": "힘 55 증가",
-   "emblems": [
-    {
-     "slotNo": 1,
-     "slotColor": "붉은빛",
-     "itemId": "0000000000000000000000000000005a",
-     "itemName": "찬란한 붉은빛 엠블렘[힘]",
-     "itemRarity": "유니크"
-    }
-   ]
-  },
-  {
-   "slotId": "SKIN",
-   "slotName": "스킨 아바타",
-   "itemId": "0000000000000000000000000000004c",
-   "itemName": "가짜 피부",
-   "itemRarity": "커먼",
-   "clone": null,
-   "optionAbility": null,
-   "emblems": []
-  },
-  {
-   "slotId": "AURORA",
-   "slotName": "오라 아바타",
-   "itemId": "0000000000000000000000000000004c",
-   "itemName": "가짜 오라",
-   "itemRarity": "레어",
-   "clone": null,
-   "optionAbility": null,
-   "emblems": []
-  }
- ]
+    "serverId": "cain",
+    "characterId": "00000000000000000000000000000001",
+    "characterName": "가짜검사",
+    "level": 115,
+    "jobId": "00000000000000000000000000000384",
+    "jobGrowId": "00000000000000000000000000000385",
+    "jobName": "귀검사(여)",
+    "jobGrowName": "眞 소드마스터",
+    "fame": 100000,
+    "adventureName": "가짜모험단",
+    "guildId": null,
+    "guildName": null,
+    "avatar": [
+        {
+            "slotId": "HEADGEAR",
+            "slotName": "모자 아바타",
+            "itemId": "0000000000000000000000000000004c",
+            "itemName": "레어 모자 클론 아바타",
+            "itemRarity": "레어",
+            "clone": {
+                "itemId": "00000000000000000000000000000050",
+                "itemName": "가짜 모자"
+            },
+            "optionAbility": "힘 55 증가",
+            "emblems": [
+                {
+                    "slotNo": 1,
+                    "slotColor": "붉은빛",
+                    "itemId": "0000000000000000000000000000005a",
+                    "itemName": "찬란한 붉은빛 엠블렘[힘]",
+                    "itemRarity": "유니크"
+                }
+            ]
+        },
+        {
+            "slotId": "SKIN",
+            "slotName": "스킨 아바타",
+            "itemId": "0000000000000000000000000000004c",
+            "itemName": "가짜 피부",
+            "itemRarity": "커먼",
+            "clone": null,
+            "optionAbility": null,
+            "emblems": []
+        },
+        {
+            "slotId": "AURORA",
+            "slotName": "오라 아바타",
+            "itemId": "0000000000000000000000000000004c",
+            "itemName": "가짜 오라",
+            "itemRarity": "레어",
+            "clone": null,
+            "optionAbility": null,
+            "emblems": []
+        }
+    ]
 }

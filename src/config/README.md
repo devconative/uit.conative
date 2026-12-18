@@ -105,6 +105,24 @@
 
 **FCM 서비스 계정(앱 알림)**: Firebase 콘솔에서 앱이 쓰는 프로젝트의 서비스 계정 키(JSON)를 만들어 `project_id`·`client_email`·`private_key`를 `src/config/push-info.json`(`push-info.example.json` 복사, 키 이름은 `projectId`·`clientEmail`·`privateKey`, `private_key`의 줄바꿈은 `\n` 그대로)에 넣고 `chmod 600`. 이 파일은 git에 올리지 않으며 값은 문서·로그·오류 메시지·`/api/status`에 옮기지 않습니다. 파일이 없으면 알림만 꺼집니다(수집·카드는 그대로, 상태 항목도 만들지 않음). 켜는 순서·확인은 `docs/backlog.md`.
 
+## `dnf.json` (던전앤파이터 조회, git 포함)
+
+| 키                              | 뜻                                                                                                      |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `baseUrl`                       | 네오플 Open API 기준 URL(끝 `/` 없음)                                                                   |
+| `imageBaseUrl`                  | 캐릭터·아이템 이미지 서버(키 없이 받을 수 있어 브라우저가 직접 받음)                                    |
+| `webBaseUrl`                    | 검색 결과 `url`(웹 장비창 주소)의 기준                                                                  |
+| `timeoutMs`                     | 네오플 요청 하나의 timeout                                                                              |
+| `cacheTtlSec`·`cacheMaxEntries` | 같은 요청을 **메모리에만** 두는 시간(초, 기본 300)과 항목 수 상한. 약관상 결과를 디스크에 저장하지 않음 |
+| `serversTtlSec`                 | 서버 목록 캐시 시간(초, 기본 86400)                                                                     |
+| `searchLimitMax`                | 검색 결과 수의 기본값이자 상한(기본 10)                                                                 |
+| `rateLimitPerMin`               | 클라이언트(헤더 `CF-Connecting-IP`, 없으면 `req.ip`) 하나당 `/api/dnf/*` 분당 요청 상한                 |
+| `characterZoom`                 | 캐릭터 이미지 `zoom` 값                                                                                 |
+
+키가 빠지거나 모르는 키가 있으면 시작하지 않습니다.
+
+**네오플 API 키**: 값을 `src/config/neople-info.json`(`neople-info.example.json` 복사, `{ "apiKey": "…" }`)에 넣고 `chmod 600`. git 제외, 값은 문서·로그에 옮기지 않습니다. 요청에는 헤더 `apikey`로만 실립니다. 파일이 없거나 키가 비면 `/api/dnf/*`만 503(`reason: "no-key"`)이고 웹·스케줄러는 그대로 뜹니다(스케줄러는 이 키를 쓰지 않음).
+
 ## `prompts/lol-patch.md` (Claude 프롬프트)
 
 `lol-patch` 작업이 패치당 한 번 `claude`에 보내는 지시문입니다(뒤에 `{ champions: [{ name, context, changes, ruleVerdict }] }` JSON이 이어 붙음). 내용: 원문 변경 줄을 근거로 `buff`(상향)·`nerf`(하향)·`adjust`(조정, 섞임·리워크·신규·불명확·확신 없음) 판정, `ruleVerdict`는 힌트일 뿐이니 줄을 직접 읽고 판단(다르면 줄 근거로 바꿈), 요약은 해요체 한 줄 40자 안팎·수치를 지어내지 않기, 출력은 JSON 객체 하나(모든 챔피언·이름 그대로). 출력 모양이 바뀌면 `modules/collector/jobs/lol-patch.ts`의 `isClaudeOutput`도 함께 고칩니다. 비밀·개인 정보를 넣지 않습니다.

@@ -23,6 +23,7 @@ describe('loadEnv', () => {
         const env = loadEnv({ runtimeBase: 'config/runtime.test.json' });
         expect(env.server.port).toBe(18070);
         expect(env.nexon.apiKey).toBeNull();
+        expect(env.neople.apiKey).toBeNull();
         expect(env.push).toBeNull();
         expect(env.tokens.claudeCodeOauthToken).toBeNull();
     });
@@ -42,6 +43,11 @@ describe('loadEnv', () => {
     it('runtime json에 nexon 키가 있으면 던진다', () => {
         const base = tempJson({ ...validBase, nexon: { apiKey: 'x' } });
         expect(() => loadEnv({ runtimeBase: base })).toThrow(/nexon/);
+    });
+
+    it('runtime json에 neople 키가 있으면 던진다', () => {
+        const base = tempJson({ ...validBase, neople: { apiKey: 'x' } });
+        expect(() => loadEnv({ runtimeBase: base })).toThrow(/neople/);
     });
 
     it('runtime json에 push 키가 있으면 던진다', () => {

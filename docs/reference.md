@@ -123,6 +123,18 @@ src/
 
 `key`는 Data Dragon 챔피언 id(아이콘 URL용)이고 못 맞추면 `null`입니다. 수집이 실패하면 이전 파일이 그대로라 응답도 이전 값입니다(`updatedAt`으로 신선도 확인). 응답에 쓰는 캐시 초는 `src/config/runtime.json`의 `api.cacheMaxAgeSec`. CORS: `runtime.json`의 `api.corsOrigins`에 있는 출처(운영 `https://www.conative.dev`, www 개발 `http://localhost:8080`)에만 `Access-Control-Allow-Origin`을 돌려줍니다(`src/modules/cors.ts`, `/api`만, `Vary: Origin`). 쿠키·인증이 없는 단순 GET이라 preflight는 없습니다. 네이티브 앱에는 필요 없습니다.
 
+### 던파 API (`/api/dnf/*`, `routes/dnf.ts`, `modules/dnf/`)
+
+네오플 Open API를 **사용자가 검색할 때만** 부르는 조회 API입니다(저장 파일·수집 작업 없음). 키는 서버만 갖고 헤더 `apikey`로만 보내며(URL·로그·오류에 없음), 결과는 **메모리 TTL 캐시**에만 둡니다(디스크 저장 금지, 약관). 응답 타입은 `interfaces/dnf.ts`(`DnfSearchItem`·`DnfCharacterResponse` 등, 봇과 웹이 읽는 계약 — 필드는 더하기만). 설정은 `src/config/dnf.json`(`src/config/README.md`).
+
+| 경로                                                                           | 응답                                                                                                                                                                                                                                                           |
+| ------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /api/dnf/servers`                                                         | `{ items: [{ serverId, serverName }] }`(24시간 캐시)                                                                                                                                                                                                           |
+| `GET /api/dnf/search?name=<이름>&server=<serverId\|all>&limit=<n>&adventure=1` | `{ items: DnfSearchItem[] }`. `server` 기본 `all`, `limit` 기본·상한 `searchLimitMax`, 네오플 `wordType=match`. `adventure=1`이면 결과마다 기본 정보를 병렬로 더 받아 `adventureName`을 채움(아니면 null). `url` = `<webBaseUrl>/dnf/<serverId>/<characterId>` |
+| `GET /api/dnf/characters/:serverId/:characterId`                               | `{ basic, equipment: { items, sets }, oath: { info, crystals, setInfo }, avatar, creature }`(네오플 5번 병렬, 필요한 필드만). 캐릭터·아이템마다 `imageUrl`(네오플 이미지 서버, 키 불필요)                                                                      |
+
+오류: 400 `{ error: 'bad request', field }`(이름 비었음·모르는 서버·`limit`·`characterId`는 32자리 hex 아님), 404 `{ error: 'not found' }`(네오플 `DNF001`), 429 `{ error: 'rate limited' }`, 503 `{ error: 'unavailable', reason }` — `no-key`(키 없음) · `maintenance`(`DNF980`) · `upstream`(키 문제 `API00x`·네트워크·timeout·그 밖의 네오플 오류. `API00x`는 서버 로그에 코드·HTTP 상태만 남김). 성공 응답에는 `Cache-Control: public, max-age=<api.cacheMaxAgeSec>`. IP 상한은 Cloudflare Tunnel 뒤라 `req.ip`가 모두 같으므로 `CF-Connecting-IP`로 가릅니다(고정 1분 창).
+
 GET 외 메서드는 404입니다. `/api` 아래 없는 경로는 404 JSON(`{ "error": "not found" }`), `/api` 밖 GET은 `paths.public`(`src/public`)의 정적 파일, 없으면 `index.html`(SPA)입니다.
 
 ## 웹 (`src/front`, Task 7)

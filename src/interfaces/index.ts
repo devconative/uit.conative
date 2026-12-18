@@ -8,6 +8,8 @@ export interface Env {
     http: { timeoutMs: number; userAgent: string };
     tokens: { claudeCodeOauthToken: string | null };
     nexon: { apiKey: string | null };
+    /** 던전앤파이터(네오플) Open API 키. 비밀 파일이 없거나 비면 null(던파 API만 503). */
+    neople: { apiKey: string | null };
     /** FCM 서비스 계정 값. 비밀 파일이 없으면 null(알림만 꺼짐). */
     push: PushSecret | null;
 }
@@ -227,3 +229,5 @@ export interface MapleSundayResponse {
     event: MapleSundayEventResponse | null;
     lastEvent: MapleSundayEventResponse | null;
 }
+
+export * from './dnf';

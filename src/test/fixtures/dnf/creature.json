@@ -1,46 +1,46 @@
 {
- "serverId": "cain",
- "characterId": "00000000000000000000000000000001",
- "characterName": "가짜검사",
- "level": 115,
- "jobId": "00000000000000000000000000000384",
- "jobGrowId": "00000000000000000000000000000385",
- "jobName": "귀검사(여)",
- "jobGrowName": "眞 소드마스터",
- "fame": 100000,
- "adventureName": "가짜모험단",
- "guildId": null,
- "guildName": null,
- "creature": {
-  "itemId": "0000000000000000000000000000005f",
-  "itemName": "가짜 크리쳐",
-  "itemRarity": "레어",
-  "clone": {
-   "itemId": "00000000000000000000000000000060",
-   "itemName": "가짜 크리쳐 스킨"
-  },
-  "artifact": [
-   {
-    "slotColor": "RED",
-    "itemId": "00000000000000000000000000000061",
-    "itemName": "가짜 붉은 아티팩트",
-    "itemAvailableLevel": 0,
-    "itemRarity": "유니크"
-   },
-   {
-    "slotColor": "BLUE",
-    "itemId": "00000000000000000000000000000062",
-    "itemName": "가짜 푸른 아티팩트",
-    "itemAvailableLevel": 0,
-    "itemRarity": "유니크"
-   },
-   {
-    "slotColor": "GREEN",
-    "itemId": "00000000000000000000000000000063",
-    "itemName": "가짜 초록 아티팩트",
-    "itemAvailableLevel": 0,
-    "itemRarity": "유니크"
-   }
-  ]
- }
+    "serverId": "cain",
+    "characterId": "00000000000000000000000000000001",
+    "characterName": "가짜검사",
+    "level": 115,
+    "jobId": "00000000000000000000000000000384",
+    "jobGrowId": "00000000000000000000000000000385",
+    "jobName": "귀검사(여)",
+    "jobGrowName": "眞 소드마스터",
+    "fame": 100000,
+    "adventureName": "가짜모험단",
+    "guildId": null,
+    "guildName": null,
+    "creature": {
+        "itemId": "0000000000000000000000000000005f",
+        "itemName": "가짜 크리쳐",
+        "itemRarity": "레어",
+        "clone": {
+            "itemId": "00000000000000000000000000000060",
+            "itemName": "가짜 크리쳐 스킨"
+        },
+        "artifact": [
+            {
+                "slotColor": "RED",
+                "itemId": "00000000000000000000000000000061",
+                "itemName": "가짜 붉은 아티팩트",
+                "itemAvailableLevel": 0,
+                "itemRarity": "유니크"
+            },
+            {
+                "slotColor": "BLUE",
+                "itemId": "00000000000000000000000000000062",
+                "itemName": "가짜 푸른 아티팩트",
+                "itemAvailableLevel": 0,
+                "itemRarity": "유니크"
+            },
+            {
+                "slotColor": "GREEN",
+                "itemId": "00000000000000000000000000000063",
+                "itemName": "가짜 초록 아티팩트",
+                "itemAvailableLevel": 0,
+                "itemRarity": "유니크"
+            }
+        ]
+    }
 }

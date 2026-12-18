@@ -1,92 +1,92 @@
 {
- "serverId": "cain",
- "characterId": "00000000000000000000000000000001",
- "characterName": "가짜검사",
- "level": 115,
- "jobId": "00000000000000000000000000000384",
- "jobGrowId": "00000000000000000000000000000385",
- "jobName": "귀검사(여)",
- "jobGrowName": "眞 소드마스터",
- "fame": 100000,
- "adventureName": "가짜모험단",
- "guildId": null,
- "guildName": null,
- "oath": {
-  "info": {
-   "itemId": "0000000000000000000000000000003c",
-   "itemName": "가짜 서약",
-   "itemRarity": "태초",
-   "setPoint": 655,
-   "oathUpgrade": {
-    "status": [
-     {
-      "key": "최종 데미지 증가",
-      "value": "5%"
-     }
-    ],
-    "options": [
-     {
-      "stepName": "첫 번째",
-      "explain": "설명",
-      "explainDetail": "설명",
-      "optionName": "가짜 옵션",
-      "status": [
-       {
-        "key": "버프력",
-        "value": 800
-       }
-      ]
-     }
-    ]
-   }
-  },
-  "crystal": [
-   {
-    "slotNo": 0,
-    "itemId": "0000000000000000000000000000003d",
-    "itemName": "가짜 : 완전한 결정",
-    "itemRarity": "에픽",
-    "tune": {
-     "level": 3,
-     "setPoint": 195
+    "serverId": "cain",
+    "characterId": "00000000000000000000000000000001",
+    "characterName": "가짜검사",
+    "level": 115,
+    "jobId": "00000000000000000000000000000384",
+    "jobGrowId": "00000000000000000000000000000385",
+    "jobName": "귀검사(여)",
+    "jobGrowName": "眞 소드마스터",
+    "fame": 100000,
+    "adventureName": "가짜모험단",
+    "guildId": null,
+    "guildName": null,
+    "oath": {
+        "info": {
+            "itemId": "0000000000000000000000000000003c",
+            "itemName": "가짜 서약",
+            "itemRarity": "태초",
+            "setPoint": 655,
+            "oathUpgrade": {
+                "status": [
+                    {
+                        "key": "최종 데미지 증가",
+                        "value": "5%"
+                    }
+                ],
+                "options": [
+                    {
+                        "stepName": "첫 번째",
+                        "explain": "설명",
+                        "explainDetail": "설명",
+                        "optionName": "가짜 옵션",
+                        "status": [
+                            {
+                                "key": "버프력",
+                                "value": 800
+                            }
+                        ]
+                    }
+                ]
+            }
+        },
+        "crystal": [
+            {
+                "slotNo": 0,
+                "itemId": "0000000000000000000000000000003d",
+                "itemName": "가짜 : 완전한 결정",
+                "itemRarity": "에픽",
+                "tune": {
+                    "level": 3,
+                    "setPoint": 195
+                }
+            },
+            {
+                "slotNo": 1,
+                "itemId": "0000000000000000000000000000003e",
+                "itemName": "가짜 : 태초의 결정",
+                "itemRarity": "태초",
+                "tune": null
+            }
+        ],
+        "setInfo": {
+            "setId": 1,
+            "setName": "가짜 서약 세트",
+            "setOptionName": "가짜 : 초월",
+            "setRarityName": "태초",
+            "active": {
+                "explain": "설명",
+                "explainDetail": "설명",
+                "status": [
+                    {
+                        "key": "버프력",
+                        "value": 100
+                    }
+                ],
+                "setPoint": {
+                    "current": 2690,
+                    "min": 2550,
+                    "max": 2550
+                }
+            }
+        },
+        "blessing": {
+            "status": [
+                {
+                    "key": "최종 데미지 증가",
+                    "value": "10%"
+                }
+            ]
+        }
     }
-   },
-   {
-    "slotNo": 1,
-    "itemId": "0000000000000000000000000000003e",
-    "itemName": "가짜 : 태초의 결정",
-    "itemRarity": "태초",
-    "tune": null
-   }
-  ],
-  "setInfo": {
-   "setId": 1,
-   "setName": "가짜 서약 세트",
-   "setOptionName": "가짜 : 초월",
-   "setRarityName": "태초",
-   "active": {
-    "explain": "설명",
-    "explainDetail": "설명",
-    "status": [
-     {
-      "key": "버프력",
-      "value": 100
-     }
-    ],
-    "setPoint": {
-     "current": 2690,
-     "min": 2550,
-     "max": 2550
-    }
-   }
-  },
-  "blessing": {
-   "status": [
-    {
-     "key": "최종 데미지 증가",
-     "value": "10%"
-    }
-   ]
-  }
- }
 }
