@@ -1,0 +1,180 @@
+{
+ "serverId": "cain",
+ "characterId": "00000000000000000000000000000001",
+ "characterName": "가짜검사",
+ "level": 115,
+ "jobId": "00000000000000000000000000000384",
+ "jobGrowId": "00000000000000000000000000000385",
+ "jobName": "귀검사(여)",
+ "jobGrowName": "眞 소드마스터",
+ "fame": 100000,
+ "adventureName": "가짜모험단",
+ "guildId": null,
+ "guildName": null,
+ "equipment": [
+  {
+   "slotId": "WEAPON",
+   "slotName": "무기",
+   "itemId": "00000000000000000000000000000069",
+   "itemName": "가짜 무기",
+   "itemTypeId": "00000000000000000000000000000005",
+   "itemType": "방어구",
+   "itemTypeDetailId": "00000000000000000000000000000006",
+   "itemTypeDetail": "판금 상의",
+   "itemAvailableLevel": 115,
+   "itemRarity": "태초",
+   "itemGradeName": "최상",
+   "setItemId": "00000000000000000000000000000032",
+   "setItemName": "가짜 장비 세트",
+   "reinforce": 12,
+   "amplificationName": "차원의 힘",
+   "refine": 0,
+   "enchant": {
+    "status": [
+     {
+      "name": "힘",
+      "value": 30
+     }
+    ]
+   },
+   "tune": [
+    {
+     "level": 0,
+     "upgrade": false,
+     "status": [
+      {
+       "name": "최종 데미지 증가",
+       "value": "100%"
+      }
+     ]
+    }
+   ],
+   "weaponRelease": null
+  },
+  {
+   "slotId": "TITLE",
+   "slotName": "칭호",
+   "itemId": "00000000000000000000000000000069",
+   "itemName": "가짜 칭호",
+   "itemTypeId": "00000000000000000000000000000005",
+   "itemType": "방어구",
+   "itemTypeDetailId": "00000000000000000000000000000006",
+   "itemTypeDetail": "판금 상의",
+   "itemAvailableLevel": 115,
+   "itemRarity": "레어",
+   "itemGradeName": "최상",
+   "setItemId": null,
+   "setItemName": null,
+   "reinforce": 0,
+   "amplificationName": "차원의 힘",
+   "refine": 0,
+   "enchant": {
+    "status": [
+     {
+      "name": "힘",
+      "value": 30
+     }
+    ]
+   },
+   "tune": null,
+   "weaponRelease": null
+  },
+  {
+   "slotId": "JACKET",
+   "slotName": "상의",
+   "itemId": "00000000000000000000000000000069",
+   "itemName": "가짜 상의",
+   "itemTypeId": "00000000000000000000000000000005",
+   "itemType": "방어구",
+   "itemTypeDetailId": "00000000000000000000000000000006",
+   "itemTypeDetail": "판금 상의",
+   "itemAvailableLevel": 115,
+   "itemRarity": "에픽",
+   "itemGradeName": "최상",
+   "setItemId": "00000000000000000000000000000032",
+   "setItemName": "가짜 장비 세트",
+   "reinforce": 11,
+   "amplificationName": "차원의 힘",
+   "refine": 0,
+   "enchant": {
+    "status": [
+     {
+      "name": "힘",
+      "value": 30
+     }
+    ]
+   },
+   "tune": [
+    {
+     "level": 3,
+     "setPoint": 265
+    }
+   ],
+   "weaponRelease": null
+  },
+  {
+   "slotId": "AMULET",
+   "slotName": "목걸이",
+   "itemId": "0000000000000000000000000000006a",
+   "itemName": "가짜 목걸이",
+   "itemTypeId": "00000000000000000000000000000005",
+   "itemType": "방어구",
+   "itemTypeDetailId": "00000000000000000000000000000006",
+   "itemTypeDetail": "판금 상의",
+   "itemAvailableLevel": 115,
+   "itemRarity": "태초",
+   "itemGradeName": "최상",
+   "setItemId": "00000000000000000000000000000032",
+   "setItemName": "가짜 장비 세트",
+   "reinforce": 11,
+   "amplificationName": "차원의 힘",
+   "refine": 0,
+   "enchant": {
+    "status": [
+     {
+      "name": "힘",
+      "value": 30
+     }
+    ]
+   },
+   "tune": [
+    {
+     "level": 0,
+     "upgrade": false,
+     "setPoint": 265
+    }
+   ],
+   "weaponRelease": null
+  }
+ ],
+ "setItemInfo": [
+  {
+   "setItemId": "00000000000000000000000000000032",
+   "setItemName": "가짜 장비 세트",
+   "setItemRarityName": "태초",
+   "slotInfo": [
+    {
+     "slotId": "JACKET",
+     "slotName": "상의",
+     "itemRarity": "에픽"
+    }
+   ],
+   "active": {
+    "explain": "설명",
+    "explainDetail": "설명",
+    "status": [
+     {
+      "name": "최종 데미지 증가",
+      "value": "10%"
+     }
+    ],
+    "setPoint": {
+     "current": 2695,
+     "min": 2550,
+     "max": 2550,
+     "adjustedPoint": 0
+    }
+   }
+  }
+ ]
+}

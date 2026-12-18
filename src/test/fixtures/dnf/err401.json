@@ -1,0 +1,7 @@
+{
+ "error": {
+  "status": 401,
+  "code": "API003",
+  "message": "APIKEY_AUTH_ERROR"
+ }
+}
