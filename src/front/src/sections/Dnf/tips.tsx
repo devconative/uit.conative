@@ -141,19 +141,6 @@ export function avatarTip(item: DnfAvatarItem): ReactNode {
     );
 }
 
-/** 클론 대상은 API가 등급을 주지 않아 이름 색을 입히지 않는다 */
-export function cloneAvatarTip(slotName: string, cloneName: string, baseName: string): ReactNode {
-    return (
-        <>
-            <Head name={cloneName} />
-            <Line left={slotName} right={DNF_TEXT.avatarTabs.clone} />
-            <div className={styles.tipBlock}>
-                {DNF_TEXT.baseAvatar}: {baseName}
-            </div>
-        </>
-    );
-}
-
 export function creatureTip(creature: DnfCreature): ReactNode {
     return (
         <>

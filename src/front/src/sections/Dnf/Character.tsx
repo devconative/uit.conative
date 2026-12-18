@@ -5,7 +5,7 @@ import { CharacterImage, EmptySlot, ItemIcon, rarityColor } from './ItemIcon';
 import { Link } from './Link';
 import { ARTIFACT_COLOR_NAME, DNF_TEXT, dnfErrorText } from './texts';
 import { TipProvider, TipTarget } from './Tooltip';
-import { artifactTip, avatarTip, cloneAvatarTip, creatureTip, crystalTip, equipTip, oathInfoTip, TUNE_MARK } from './tips';
+import { artifactTip, avatarTip, creatureTip, crystalTip, equipTip, oathInfoTip, TUNE_MARK } from './tips';
 import styles from './dnf.module.css';
 
 type Tab = keyof typeof DNF_TEXT.tabs;
@@ -247,18 +247,13 @@ function OathTab({ oath }: { oath: DnfOath }) {
 }
 
 function AvatarSlot({ item, clone }: { item: DnfAvatarItem; clone: boolean }) {
-    if (clone) {
-        if (item.clone === null) return <EmptySlot />;
-        return (
-            <TipTarget id={`avatar-clone-${item.slotId}`} tip={cloneAvatarTip(item.slotName, item.clone.itemName, item.itemName)}>
-                <ItemIcon src={item.clone.imageUrl} title={item.clone.itemName} rarity="커먼" />
-            </TipTarget>
-        );
-    }
+    // 클론 아바타 칸은 장착한 아이템 자체(CLONE 그림)이고, 일반 칸은 실제로 보이는 겉모습(클론 대상)이다
+    if (clone && item.clone === null) return <EmptySlot />;
+    const src = clone ? item.imageUrl : (item.clone?.imageUrl ?? item.imageUrl);
     return (
         <span className={styles.avatarSlot}>
-            <TipTarget id={`avatar-${item.slotId}`} tip={avatarTip(item)}>
-                <ItemIcon src={item.imageUrl} title={item.itemName} rarity={item.itemRarity} />
+            <TipTarget id={`avatar-${clone ? 'clone-' : ''}${item.slotId}`} tip={avatarTip(item)}>
+                <ItemIcon src={src} title={item.itemName} rarity={item.itemRarity} />
             </TipTarget>
             <span className={styles.emblems}>
                 {item.emblems.map((e) => (

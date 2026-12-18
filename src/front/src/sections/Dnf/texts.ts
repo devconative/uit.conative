@@ -26,7 +26,6 @@ export const DNF_TEXT = {
     amplification: '증폭',
     tune: '조율',
     emblem: '엠블렘',
-    baseAvatar: '원본 아바타',
     crystalLabel: '서약 결정',
     adjusted: '보정',
     noEquipment: '장착한 장비가 없어요',
