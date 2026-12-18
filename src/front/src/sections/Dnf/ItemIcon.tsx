@@ -21,7 +21,7 @@ export function rarityColor(rarity: string): string {
 export function ItemIcon({ src, title, rarity, dot }: { src: string; title: string; rarity: string; dot?: string }) {
     const [failed, setFailed] = useState(false);
     return (
-        <span className={styles.icon} title={title} style={{ borderColor: rarityColor(rarity) }}>
+        <span className={styles.icon} style={{ borderColor: rarityColor(rarity) }}>
             {failed ? (
                 <span className={styles.iconFallback} aria-label={DNF_TEXT.imageAlt} />
             ) : (
@@ -30,6 +30,11 @@ export function ItemIcon({ src, title, rarity, dot }: { src: string; title: stri
             {dot !== undefined && <span className={styles.iconDot} style={{ background: dot }} />}
         </span>
     );
+}
+
+/** 칸 틀만 있는 빈 자리(그 칸에 장착한 것이 없을 때) */
+export function EmptySlot() {
+    return <span className={`${styles.icon} ${styles.iconEmpty}`} />;
 }
 
 export function CharacterImage({ src, alt }: { src: string; alt: string }) {

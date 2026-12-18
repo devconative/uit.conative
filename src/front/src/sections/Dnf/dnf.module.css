@@ -119,9 +119,9 @@
     color: var(--color-text-muted);
 }
 
-/* 장비창 */
+/* 장비창: 게임처럼 좁은 창 하나. 분위기만 CSS로 낸다 */
 .window {
-    max-width: 440px;
+    max-width: 380px;
     width: 100%;
     margin: 0 auto;
     background: var(--dnf-window-bg);
@@ -177,7 +177,7 @@
 }
 
 .body {
-    padding: 10px;
+    padding: 8px;
 }
 
 .stage {
@@ -185,15 +185,9 @@
     grid-template-columns: auto minmax(0, 1fr) auto;
     gap: 6px;
     align-items: start;
-    padding: 8px 4px 10px;
+    padding: 8px 6px;
     background: radial-gradient(ellipse at 50% 40%, #1a2a4d 0%, var(--dnf-window-bg) 70%);
     border: 1px solid var(--dnf-gold-dim);
-}
-
-.col {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
 }
 
 .center {
@@ -205,7 +199,7 @@
 
 .charImg {
     max-width: 100%;
-    max-height: 320px;
+    max-height: 230px;
     object-fit: contain;
 }
 
@@ -216,16 +210,32 @@
     background: var(--dnf-window-row);
 }
 
+.slotGrid {
+    display: grid;
+    grid-template-columns: repeat(2, auto);
+    gap: 4px;
+    justify-content: start;
+    align-content: start;
+}
+
+.avatarGrid {
+    grid-template-columns: repeat(3, auto);
+}
+
 .icon {
     position: relative;
     display: inline-block;
     flex: 0 0 auto;
-    width: clamp(32px, 10vw, 40px);
-    height: clamp(32px, 10vw, 40px);
+    width: 36px;
+    height: 36px;
     background: var(--dnf-window-row);
     border: 1px solid var(--dnf-gold-dim);
     border-radius: 3px;
     overflow: hidden;
+}
+
+.iconEmpty {
+    opacity: 0.55;
 }
 
 .icon img {
@@ -252,6 +262,33 @@
     border: 1px solid #0c1426;
 }
 
+.tipTarget {
+    display: inline-flex;
+    padding: 0;
+    margin: 0;
+    background: none;
+    border: 0;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+.tipTarget:focus-visible {
+    outline: 2px solid var(--dnf-gold);
+    outline-offset: 1px;
+}
+
+.avatarStage {
+    grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.avatarPanel {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
 .avatarSlot {
     display: flex;
     flex-direction: column;
@@ -271,22 +308,105 @@
     border-radius: 50%;
 }
 
-.sectionHead {
-    margin: 12px 0 6px;
-    padding: 5px 0;
-    text-align: center;
-    font-size: 14px;
-    font-weight: 600;
-    color: var(--dnf-gold);
-    border-top: 1px solid var(--dnf-gold-dim);
+/* 하위 탭(장비 정보|서약 정보, 아바타|클론 아바타) */
+.subTabs {
+    display: flex;
     border-bottom: 1px solid var(--dnf-gold-dim);
+}
+
+.subTab,
+.subTabOn {
+    flex: 1 1 0;
+    min-width: 0;
+    padding: 6px 4px;
+    background: none;
+    border: 0;
+    border-bottom: 2px solid transparent;
+    color: var(--dnf-text-muted);
+    font-size: 12px;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.subTabOn {
+    color: var(--dnf-gold);
+    font-weight: 600;
+    border-bottom-color: var(--dnf-gold);
+}
+
+/* 서약 */
+.oathStage {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+}
+
+.oathSide {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.oathCenter {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    padding-top: 12px;
+}
+
+.oathEmblem .icon {
+    width: 56px;
+    height: 56px;
+}
+
+.oathSetName {
+    font-size: 13px;
+    color: var(--dnf-gold);
+    text-align: center;
+    overflow-wrap: anywhere;
+}
+
+.oathBottom {
+    grid-column: 1 / -1;
+    display: flex;
+    justify-content: center;
+    gap: 6px;
+}
+
+/* 크리쳐 */
+.creatureStage {
+    align-items: center;
+}
+
+.creatureClone {
+    min-width: 36px;
+    align-self: start;
+}
+
+.creatureMain .icon {
+    width: 64px;
+    height: 64px;
+}
+
+.creatureName {
+    margin: 8px 0 0;
+    text-align: center;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+/* 목록 창 */
+.info {
+    margin-top: 8px;
+}
+
+.setBlock {
+    padding: 4px 6px;
 }
 
 .setLine {
     display: flex;
     justify-content: space-between;
     gap: 8px;
-    padding: 4px 6px;
     font-size: 14px;
 }
 
@@ -296,9 +416,27 @@
     white-space: nowrap;
 }
 
+.setSub {
+    text-align: right;
+    font-size: 12px;
+    color: var(--dnf-text-muted);
+}
+
+.colHead {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 6px;
+    padding: 4px 8px;
+    font-size: 12px;
+    color: var(--dnf-gold);
+    background: var(--dnf-window-row);
+    border-top: 1px solid var(--dnf-gold-dim);
+    border-bottom: 1px solid var(--dnf-gold-dim);
+}
+
 .list {
     list-style: none;
-    margin: 6px 0 0;
+    margin: 4px 0 0;
     padding: 0;
     display: flex;
     flex-direction: column;
@@ -312,6 +450,13 @@
     padding: 3px 6px;
     background: var(--dnf-window-row);
     font-size: 14px;
+}
+
+.rowTarget {
+    flex: 1 1 0;
+    min-width: 0;
+    align-items: center;
+    gap: 8px;
 }
 
 .row .icon {
@@ -367,43 +512,47 @@
     font-size: 13px;
 }
 
-.creature {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-}
-
-.creatureMain {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding: 8px;
-    border: 1px solid var(--dnf-gold-dim);
-}
-
-.creatureMain .icon {
-    width: 56px;
-    height: 56px;
-}
-
-.creatureText {
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-}
-
-.creatureText .name {
-    white-space: normal;
-    overflow-wrap: anywhere;
-}
-
-.sub {
-    font-size: 13px;
-    color: var(--dnf-text-muted);
-    overflow-wrap: anywhere;
-}
-
 .artifactColor {
     flex: 0 0 auto;
     font-size: 12px;
+}
+
+/* 툴팁: 화면 위에 띄우는 층이라 창 밖(body)에 그린다 */
+.tip {
+    --dnf-tip-gap: 8px;
+    position: fixed;
+    z-index: 100;
+    box-sizing: border-box;
+    width: max-content;
+    max-width: min(300px, calc(100vw - 16px));
+    padding: 8px 10px;
+    background: var(--dnf-window-bg);
+    color: var(--dnf-text);
+    border: 1px solid var(--dnf-gold);
+    border-radius: 3px;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
+    font-size: 13px;
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+}
+
+.tipHead {
+    font-size: 15px;
+    font-weight: 700;
+}
+
+.tipLine {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.tipBlock {
+    margin-top: 6px;
+    padding-top: 6px;
+    border-top: 1px solid var(--dnf-gold-dim);
+}
+
+.tipTitle {
+    color: var(--dnf-gold);
 }

@@ -253,17 +253,21 @@ describe('GET /api/dnf/characters/:serverId/:characterId', () => {
             itemId: '00000000000000000000000000000069',
             itemName: '가짜 무기',
             itemRarity: '태초',
+            itemTypeDetail: '판금 상의',
+            itemAvailableLevel: 115,
+            itemGradeName: '최상',
             reinforce: 12,
             amplificationName: '차원의 힘',
             refine: 0,
             setItemName: '가짜 장비 세트',
+            enchant: [{ name: '힘', value: 30 }],
             tune: { level: 0, setPoint: null },
             imageUrl: 'https://img-api.neople.co.kr/df/items/00000000000000000000000000000069'
         });
         expect(equipment.items[1].tune).toBeNull();
         expect(equipment.items[2].tune).toEqual({ level: 3, setPoint: 265 });
         expect(equipment.sets).toEqual([{ setItemName: '가짜 장비 세트', setItemRarityName: '태초', setPoint: { current: 2695, adjustedPoint: 0 } }]);
-        expect(oath.info).toMatchObject({ itemName: '가짜 서약', setPoint: 655 });
+        expect(oath.info).toMatchObject({ itemName: '가짜 서약', setPoint: 655, status: [{ name: '최종 데미지 증가', value: '5%' }] });
         expect(oath.crystals[0]).toMatchObject({ slotNo: 0, tune: { level: 3, setPoint: 195 } });
         expect(oath.crystals[1].tune).toBeNull();
         expect(oath.setInfo).toEqual({ setName: '가짜 서약 세트', setOptionName: '가짜 : 초월', setPoint: { current: 2690, adjustedPoint: null } });
@@ -276,7 +280,7 @@ describe('GET /api/dnf/characters/:serverId/:characterId', () => {
         expect(creature.artifacts.map((a: { slotColor: string }) => a.slotColor)).toEqual(['RED', 'BLUE', 'GREEN']);
         expect(creature.clone.itemName).toBe('가짜 크리쳐 스킨');
         // 네오플 응답의 나머지 필드는 내보내지 않는다
-        expect(JSON.stringify(res.body)).not.toContain('enchant');
+        expect(JSON.stringify(res.body)).not.toContain('itemTypeId');
     });
 
     it('장착한 크리쳐·서약이 없으면 creature null, oath 빈 값', async () => {

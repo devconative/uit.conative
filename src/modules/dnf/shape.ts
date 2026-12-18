@@ -64,10 +64,14 @@ export function createShaper(config: DnfConfig) {
                     itemId: item.itemId,
                     itemName: item.itemName,
                     itemRarity: item.itemRarity,
+                    itemTypeDetail: item.itemTypeDetail,
+                    itemAvailableLevel: item.itemAvailableLevel,
+                    itemGradeName: item.itemGradeName,
                     reinforce: item.reinforce,
                     amplificationName: item.amplificationName,
                     refine: item.refine,
                     setItemName: item.setItemName,
+                    enchant: item.enchant?.status ?? [],
                     // tune은 배열이지만 장비 하나에 항목 하나다
                     tune: tune(item.tune?.[0]),
                     imageUrl: itemImage(item.itemId)
@@ -89,6 +93,7 @@ export function createShaper(config: DnfConfig) {
                           itemName: oath.info.itemName,
                           itemRarity: oath.info.itemRarity,
                           setPoint: oath.info.setPoint ?? null,
+                          status: (oath.info.oathUpgrade?.status ?? []).map((stat) => ({ name: stat.key, value: stat.value })),
                           imageUrl: itemImage(oath.info.itemId)
                       }
                     : null,

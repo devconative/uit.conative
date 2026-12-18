@@ -87,6 +87,12 @@ export interface DnfCharacterBasic {
     imageUrl: string;
 }
 
+/** 옵션 한 줄(마법부여·서약 효과). 값은 숫자 또는 "10%" 같은 문자열 */
+export interface DnfStat {
+    name: string;
+    value: string | number;
+}
+
 /** 장비 한 칸. `itemRarity`는 네오플 한글 등급 이름(커먼·언커먼·레어·유니크·레전더리·에픽·크로니클·태초 등) 그대로 */
 export interface DnfEquipmentItem {
     slotId: string;
@@ -94,10 +100,18 @@ export interface DnfEquipmentItem {
     itemId: string;
     itemName: string;
     itemRarity: string;
+    /** 툴팁용: 종류(예: 판금 상의) */
+    itemTypeDetail: string;
+    /** 툴팁용: 레벨 제한 */
+    itemAvailableLevel: number;
+    /** 툴팁용: 등급(상급·최상 등 네오플 표기 그대로). 없으면 null */
+    itemGradeName: string | null;
     reinforce: number;
     amplificationName: string | null;
     refine: number;
     setItemName: string | null;
+    /** 툴팁용: 마법부여 옵션. 없으면 [] */
+    enchant: DnfStat[];
     tune: DnfTune | null;
     imageUrl: string;
 }
@@ -118,6 +132,8 @@ export interface DnfOathInfo {
     itemName: string;
     itemRarity: string;
     setPoint: number | null;
+    /** 툴팁용: 서약 강화 옵션. 없으면 [] */
+    status: DnfStat[];
     imageUrl: string;
 }
 
@@ -236,7 +252,11 @@ export interface NeopleEquipment {
         itemId: string;
         itemName: string;
         itemRarity: string;
+        itemTypeDetail: string;
+        itemAvailableLevel: number;
+        itemGradeName: string | null;
         setItemName: string | null;
+        enchant?: { status?: { name: string; value: string | number }[] };
         reinforce: number;
         amplificationName: string | null;
         refine: number;
@@ -251,7 +271,13 @@ export interface NeopleEquipment {
 
 export interface NeopleOath {
     oath: {
-        info?: { itemId: string; itemName: string; itemRarity: string; setPoint?: number };
+        info?: {
+            itemId: string;
+            itemName: string;
+            itemRarity: string;
+            setPoint?: number;
+            oathUpgrade?: { status?: { key: string; value: string | number }[] };
+        };
         crystal?: { slotNo: number; itemId: string; itemName: string; itemRarity: string; tune: NeopleTune | null }[];
         setInfo?: { setName: string; setOptionName: string; active?: { setPoint?: { current?: number } } };
     } | null;
